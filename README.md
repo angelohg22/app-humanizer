@@ -13,13 +13,12 @@ App para investigar con fuentes y escribir textos académicos con la voz de su a
    - *Pulir:* además claridad y fluidez, sin tocar sus ideas ni su orden.
    - *Desarrollar mis notas:* convierte sus viñetas en párrafos usando solo sus ideas.
 
-   El resultado se ve en tres pestañas: el **texto pulido**, **ver cambios** (lo quitado tachado en rojo, lo agregado en verde) y **para revisar** (citas que faltan, citas que no coinciden con ninguna ficha, afirmaciones sin respaldo).
+   El resultado se ve en tres pestañas: el **texto pulido**, **ver cambios** (lo quitado tachado en granate, lo agregado subrayado en verde) y **para revisar** (citas que faltan, citas que no coinciden con ninguna ficha, afirmaciones sin respaldo).
 
 **Además**
-- **Tarjeta de voz:** a partir de textos de muestra, Claude describe cómo escribe ella. Se guarda en la BD, es editable y puede haber varias.
-- **Reescribir:** pega un borrador, elige nivel de cambio y tipo de trabajo, y sale con su voz. Conserva citas, cifras y términos técnicos.
-- **Reescribir:** para pulir cualquier texto suelto con su voz, con vista de cambios.
-- **Historial:** las últimas 30 reescrituras y síntesis.
+- **Tarjeta de voz:** a partir de textos de muestra, Claude describe cómo escribe ella. Se guarda en la BD, es editable y puede haber varias. La voz y el modelo en uso se eligen en el menú de arriba a la derecha.
+- **Reescribir:** pega cualquier texto suelto, elige nivel de cambio y tipo de trabajo, y sale con su voz. Conserva citas, cifras y términos técnicos, y muestra los cambios.
+- **Historial:** las últimas 30 síntesis, borradores pulidos y reescrituras.
 - **Uso y costos:** tokens y dólares por mes. Tiene un **tope mensual** (`LIMITE_MENSUAL_USD`): al llegar a él, la app deja de llamar a la API.
 - **Acceso con contraseña.**
 
@@ -36,13 +35,17 @@ Navegador ─► Streamlit Cloud (app.py) ─► API de Claude   (tu API key, en
 |---|---|
 | `app.py` | La app (interfaz, llamadas a Claude y a la BD) |
 | `fuentes.py` | Lee links: extrae texto y metadatos de páginas web y PDFs |
-| `prompts.py` | Los prompts (resumen, síntesis, reescritura, tarjeta); edítalos para ajustar el estilo |
+| `prompts.py` | Los prompts (resumen, síntesis, pulido, reescritura, tarjeta); edítalos para ajustar el estilo |
 | `schema.sql` | Tablas de la BD; se ejecuta una vez en Supabase |
 | `migracion_001_investigacion.sql` | Solo si creaste la BD antes de la pestaña Investigar |
 | `migracion_002_borrador.sql` | Solo si creaste la BD antes del modo «Tu borrador» (córrela después de la 001) |
 | `tests/smoke_test.py` | Prueba todo el flujo sin gastar tokens (`python tests/smoke_test.py`) |
+| `tests/demo_local.py` | Demo en tu PC, sin claves ni gasto |
 | `requirements.txt` | Dependencias |
+| `estilos.css` y `.streamlit/config.toml` | El diseño de la app |
 | `.streamlit/secrets.toml.example` | Plantilla de claves |
+| `DISENO.md` | Guía visual: colores, letras, animaciones |
+| `CLAUDE.md` | Contexto y hoja de ruta para Claude Code |
 
 ## Puesta en marcha (unos 20 minutos)
 
@@ -68,9 +71,17 @@ cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # y rellénalo
 streamlit run app.py
 ```
 
+Para ver la app sin claves ni gasto, con respuestas de ejemplo:
+
+```bash
+streamlit run tests/demo_local.py --server.address localhost
+```
+
+La contraseña de la demo está en ese archivo. Los datos se borran al cerrarla.
+
 ### 4. Publicar
 1. Sube la carpeta a un repositorio de **GitHub** (privado está bien). Revisa que `secrets.toml` **no** se suba; el `.gitignore` ya lo excluye.
-2. Entra a **share.streamlit.io** → *Create app* → elige el repo, la rama y `app.py`.
+2. Entra a **share.streamlit.io** → *Create app* → elige el repo, la rama `main` y `app.py`.
 3. En *Advanced settings → Secrets* pega el contenido de tu `secrets.toml`.
 4. *Deploy*. Te da un link `https://<nombre>.streamlit.app`.
 
@@ -97,11 +108,6 @@ Referencias aproximadas con Sonnet 5.5: resumir un artículo de 10 páginas cues
 - La síntesis es un **borrador**: conviene revisar que cada cita diga lo que la fuente dice (cada ficha tiene el botón «Abrir fuente»).
 - La BD guarda los textos que se reescriben (historial). Si ella prefiere que no, quita `texto_original` y `texto_resultado` de `registrar_uso` en `app.py`.
 
-## Ideas para seguir
+## Lo que sigue
 
-- Usuarios separados con Supabase Auth, si más personas la usan.
-- Comparar original y reescrito con resaltado de cambios (`difflib`).
-- Subir un .docx y devolverlo reescrito (`python-docx`).
-- Subir PDFs desde la PC (no solo links), con `st.file_uploader`.
-- Verificar citas: comparar cada afirmación de la síntesis con el texto guardado de la fuente.
-- Prompt caching de la tarjeta de voz para bajar costos en textos largos.
+Las tareas pendientes y las ideas (subir archivos, exportar a Word, verificar citas y otras) están en la hoja de ruta de `CLAUDE.md`.
