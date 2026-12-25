@@ -86,6 +86,7 @@ from streamlit.testing.v1 import AppTest
 at=AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30)
 for k,v in {"APP_PASSWORD":"clave","ANTHROPIC_API_KEY":"x","SUPABASE_URL":"u","SUPABASE_KEY":"k"}.items(): at.secrets[k]=v
 at.run(); at.text_input[0].input("clave"); at.button[0].click(); at.run()
+assert any(m.value.startswith("<style>") and "st-key-lectura" in m.value for m in at.markdown), "falta estilos.css"
 def btn(label): return [b for b in at.button if b.label==label][0]
 # crear investigación
 ti=[t for t in at.text_input if t.label=="Título"][0]; ti.input("Ansiedad académica")

@@ -38,6 +38,7 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
 | `tests/smoke_test.py` | Prueba de humo con Supabase y Claude simulados |
 | `.streamlit/secrets.toml.example` | Claves necesarias: `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `APP_PASSWORD`, `LIMITE_MENSUAL_USD` |
 | `.streamlit/config.toml` | Tema claro y oscuro (requiere Streamlit 1.51+). El acento es azul porque rojo y verde ya significan quitado/agregado en la vista de cambios |
+| `estilos.css` | Lo que el tema no cubre: ancho de página, espacios, tarjetas y tipografía de lectura. Los textos largos van en `st.container(key="lectura_…")`, que es lo que activa la serif |
 | `README.md` | Guía de puesta en marcha para humanos |
 
 ## Cómo funciona
@@ -104,7 +105,7 @@ Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso
 Dirección visual: **académica, sobria y cálida**, como una ficha de biblioteca. Fondo claro, una tinta oscura legible, un color de acento (no morado ni neón) y una tipografía serif para los textos largos (síntesis y fichas), sans-serif para la interfaz. Debe verse bien en el tema claro y en el oscuro, y en un celular.
 
 - [x] **1.1 Tema:** `.streamlit/config.toml` con temas claro y oscuro (papel cálido, acento azul tinta), títulos en serif, radios de borde y colores del gráfico.
-- [ ] **1.2 CSS propio:** un archivo `estilos.css` inyectado con `st.markdown(..., unsafe_allow_html=True)`, limitado a lo que el tema no cubre: tarjetas, tipografía de lectura, espaciados. Usar selectores estables (`data-testid`) y evitar clases internas generadas por Streamlit, que cambian entre versiones.
+- [x] **1.2 CSS propio:** un archivo `estilos.css` inyectado con `st.markdown(..., unsafe_allow_html=True)`, limitado a lo que el tema no cubre: tarjetas, tipografía de lectura, espaciados. Usar selectores estables (`data-testid`) y evitar clases internas generadas por Streamlit, que cambian entre versiones.
 - [ ] **1.3 Fichas como tarjetas:** autor (año) y título bien jerarquizados, resumen legible, referencia APA en letra más pequeña, acciones (abrir fuente, quitar) discretas.
 - [ ] **1.4 Pasos visibles en Investigar:** "1. Fuentes", "2. Síntesis (opcional)" y "3. Tu borrador", con un indicador de estado (cuántas fichas hay, si hay síntesis, si el borrador ya está pulido). El paso 3 es el protagonista.
 - [ ] **1.5 Estados vacíos y mensajes:** cada pantalla sin datos explica qué hacer; los errores dicen qué pasó y cómo seguir, en español sencillo.

@@ -1,0 +1,62 @@
+/* Estilos propios: solo lo que el tema (.streamlit/config.toml) no cubre.
+   Selectores estables: data-testid y las clases st-key-… que crea st.container(key=…).
+   No usar clases st-emotion-cache-…: cambian entre versiones de Streamlit.
+   Los colores se derivan de currentColor para que sirvan en claro y en oscuro. */
+
+/* ---------- Página ---------- */
+[data-testid="stMainBlockContainer"] {
+  max-width: 68rem;            /* en pantallas anchas las líneas no se estiran */
+  padding-top: 4rem;
+}
+
+/* Cada paso de Investigar respira más que los elementos dentro de él */
+[data-testid="stMain"] [data-testid="stHeading"] h3 {
+  padding-top: 2rem;
+}
+
+/* Textos de ayuda y referencias APA: Streamlit los deja al 60 % y se leen poco */
+[data-testid="stCaptionContainer"] {
+  opacity: .78;
+}
+
+/* ---------- Tarjetas (fichas, historial y otros desplegables) ---------- */
+[data-testid="stMain"] [data-testid="stExpander"] summary {
+  padding-top: .7rem;
+  padding-bottom: .7rem;
+}
+[data-testid="stMain"] [data-testid="stExpanderDetails"] {
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+/* ---------- Lectura: st.container(key="lectura_…") ---------- */
+[class*="st-key-lectura"] [data-testid="stMarkdownContainer"] {
+  font-family: "Source Serif", Georgia, serif;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  max-width: 42rem;            /* unos 75 caracteres por línea */
+  margin-bottom: 0;            /* sin esto la última línea queda pegada al borde */
+}
+[class*="st-key-lectura"] [data-testid="stMarkdownContainer"] :is(p, li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+[class*="st-key-lectura"] [data-testid="stMarkdownContainer"] li {
+  margin-top: .3rem;
+  margin-bottom: .3rem;
+}
+[class*="st-key-lectura"] [data-testid="stMarkdownContainer"] > :last-child {
+  margin-bottom: 0;
+}
+/* Los subtítulos que escriba Claude no deben competir con los de la página */
+[class*="st-key-lectura"] [data-testid="stMarkdownContainer"] :is(h1, h2, h3, h4) {
+  font-size: 1.2rem;
+  padding: 1rem 0 .25rem;
+}
+
+/* ---------- Celular ---------- */
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding-top: 3.5rem; }
+  [data-testid="stMain"] [data-testid="stHeading"] h1 { font-size: 2rem; }
+  [data-testid="stMain"] [data-testid="stExpanderDetails"] { padding: .75rem 1rem 1rem; }
+  [class*="st-key-lectura"] [data-testid="stMarkdownContainer"] { font-size: 1rem; }
+}

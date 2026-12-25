@@ -14,6 +14,7 @@ import html
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import anthropic
 import pandas as pd
@@ -24,6 +25,9 @@ import fuentes
 import prompts
 
 st.set_page_config(page_title="Mi voz académica", page_icon="✍️", layout="wide")
+# Los contenedores con key="lectura_…" reciben la tipografía de lectura de estilos.css.
+st.markdown(f"<style>{Path(__file__).with_name('estilos.css').read_text(encoding='utf-8')}</style>",
+            unsafe_allow_html=True)
 
 # ---------------------------------------------------------------- configuración
 MODELOS = {
@@ -337,7 +341,8 @@ with t_inv:
             st.caption(f"{len(fichas)} fuente(s) resumida(s)")
         for f in fichas:
             with st.expander(f"{f['autor'] or 'Sin autor'} ({f['anio']}) · {f['titulo'] or f['url']}"):
-                st.markdown(f["resumen"])
+                with st.container(key=f"lectura_ficha_{f['id']}"):
+                    st.markdown(f["resumen"])
                 st.caption(f["referencia"])
                 if f["url"].startswith("http"):
                     st.markdown(f"[Abrir fuente]({f['url']})")
@@ -360,7 +365,7 @@ with t_inv:
                 uso = {}
                 msg = prompts.mensaje_sintesis(inv["consigna"], tarjeta_activa, tipo_s, palabras, enfoque, fichas)
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_sintesis"):
                         sintesis = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_SINTESIS, msg, "sintesis", uso))
                     registrar_uso(perfil_id, "sintesis", modelo, uso["in"], uso["out"],
@@ -376,7 +381,7 @@ with t_inv:
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
         elif inv["sintesis"]:
-            with st.container(border=True):
+            with st.container(border=True, key="lectura_sintesis"):
                 st.markdown(inv["sintesis"])
             bloque_copiar(inv["sintesis"])
         st.caption("Revisa que cada cita diga lo que la fuente realmente dice.")
@@ -404,7 +409,7 @@ with t_inv:
                 uso = {}
                 msg = prompts.mensaje_pulido(borrador, tarjeta_activa, tipo_p, modo, inv["consigna"], fichas)
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_pulido_vivo"):
                         bruto = st.write_stream(llamar(modelo, prompts.SISTEMA_PULIDO, msg, "pulido", uso))
                     pulido, obs = prompts.separar_observaciones(bruto)
                     registrar_uso(perfil_id, "pulido", modelo, uso["in"], uso["out"], borrador, pulido, modo, tipo_p)
@@ -428,12 +433,12 @@ with t_inv:
             st.markdown("**Resultado**")
             r1, r2, r3 = st.tabs(["Texto pulido", "Ver cambios", "Para revisar"])
             with r1:
-                with st.container(border=True):
+                with st.container(border=True, key="lectura_pulido"):
                     st.markdown(inv["pulido"])
                 bloque_copiar(inv["pulido"])
             with r2:
                 st.caption("Tachado en rojo: lo que se quitó. En verde: lo que se agregó.")
-                with st.container(border=True):
+                with st.container(border=True, key="lectura_cambios"):
                     st.markdown(diff_html(inv.get("pulido_base") or "", inv["pulido"]), unsafe_allow_html=True)
             with r3:
                 st.markdown(inv.get("observaciones") or "- Sin observaciones.")
@@ -462,7 +467,7 @@ with t_rew:
             elif presupuesto_ok():
                 uso = {}
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_reescrito"):
                         resultado = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_REESCRITURA,
                             prompts.mensaje_reescritura(texto, tarjeta_activa, tipo, nivel), "reescritura", uso))
@@ -478,12 +483,12 @@ with t_rew:
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
         elif st.session_state.get("ultimo"):
-            with st.container(border=True):
+            with st.container(border=True, key="lectura_reescrito"):
                 st.write(st.session_state.ultimo)
         if st.session_state.get("ultimo"):
             bloque_copiar(st.session_state.ultimo)
             if st.session_state.get("ultimo_original"):
-                with st.expander("Ver cambios"):
+                with st.expander("Ver cambios"), st.container(key="lectura_cambios_reescrito"):
                     st.markdown(diff_html(st.session_state.ultimo_original, st.session_state.ultimo),
                                 unsafe_allow_html=True)
 
@@ -543,11 +548,11 @@ with t_hist:
              .in_("tipo_uso", ["reescritura", "sintesis", "pulido"]).order("creado", desc=True).limit(30).execute().data)
     if not filas:
         st.info("Todavía no hay síntesis, borradores pulidos ni reescrituras.")
-    for f in filas:
+    for n, f in enumerate(filas):
         fecha = pd.to_datetime(f["creado"]).tz_convert("America/Lima").strftime("%d/%m/%Y %H:%M")
         etiqueta = {"sintesis": "Síntesis", "pulido": "Borrador pulido"}.get(f["tipo_uso"], "Reescritura")
         with st.expander(f"{fecha} · {etiqueta} · {f['tipo_trabajo'] or ''} · {f['texto_original'][:60]}…"):
-            a, b = st.columns(2)
+            a, b = st.container(key=f"lectura_historial_{n}").columns(2)
             a.markdown("**Consigna**" if f["tipo_uso"] == "sintesis" else "**Original**")
             a.write(f["texto_original"])
             b.markdown("**Resultado**")
