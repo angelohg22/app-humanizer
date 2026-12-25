@@ -5,8 +5,22 @@ Contexto para Claude Code. Responde y comenta el código en **español**.
 ## Al empezar cada sesión
 
 1. Lee este archivo completo y revisa `git status` / `git log --oneline -5` para ver dónde quedó el trabajo. Si la carpeta todavía no es un repo, propón `git init` y un primer commit antes de tocar nada.
-2. Mira la sección **Estado** y la **Hoja de ruta**: la siguiente tarea es la primera casilla sin marcar, salvo que Angelo pida otra.
+2. Mira **Reparto entre sesiones**, **Estado** y la **Hoja de ruta**: la siguiente tarea es la primera casilla sin marcar de tu parte del trabajo, salvo que Angelo pida otra.
 3. Antes de cambiar código, di en dos o tres líneas qué vas a hacer y en qué archivos.
+
+## Reparto entre sesiones
+
+Desde el 25 de diciembre de 2026 Angelo trabaja en dos sesiones separadas. Si no está claro cuál es esta, pregúntale.
+
+| Sesión | Tareas | Archivos suyos |
+|---|---|---|
+| **Funciones y despliegue** | Paso 0, Nivel 2 (salvo 2.5) y «Después» | `fuentes.py`, `prompts.py`, `schema.sql`, migraciones, secrets, `requirements.txt` y la lógica de `app.py` |
+| **Diseño** | 1.5, 2.5 y todo cambio visual o de animación | `estilos.css`, `.streamlit/config.toml`, `DISENO.md` y la presentación en `app.py` |
+
+- `app.py` y `tests/smoke_test.py` son de ambas: cada sesión trabaja en su propia rama, creada desde `main` actualizado, con cambios pequeños. Antes de empezar, `git fetch` y revisar si la otra ya fusionó algo.
+- Si las dos usan esta misma carpeta a la vez, no cambiar de rama ni hacer commit de archivos ajenos: una de ellas debe ir en un worktree.
+- **Si una función nueva necesita interfaz:** usar los componentes de Streamlit y las claves que ya existen, sin CSS ni colores nuevos, y sin un segundo botón `type="primary"` a la vista. Seguir `DISENO.md` y anotar en la hoja de ruta lo que quede por pulir.
+- **La sesión de diseño no toca la lógica:** BD, prompts, llamadas a Claude, límites ni secrets.
 
 ## Qué es
 
@@ -38,9 +52,11 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
 | `tests/smoke_test.py` | Prueba de humo con Supabase y Claude simulados |
 | `tests/demo_local.py` | Demo en localhost sin claves: carga el `app.py` real con Supabase (en memoria) y Claude simulados; la lectura de links es real |
 | `.streamlit/secrets.toml.example` | Claves necesarias: `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `APP_PASSWORD`, `LIMITE_MENSUAL_USD` |
-| `.streamlit/config.toml` | Tema único, solo claro, al estilo Opennote, y `toolbarMode = "minimal"` (sin menú ni botón «Deploy»). No agregar `[theme.light]` ni `[theme.dark]`: con más de un tema, Streamlit vuelve a mostrar el selector. La app requiere Streamlit 1.69+ |
-| `estilos.css` | Lo que el tema no cubre: pestañas de texto con subrayado, botones, listas de fichas e historial, columnas de Investigar, papel rayado del borrador, panel violeta, dibujos (SVG como fondo), animaciones y accesibilidad. Claves: `lectura_…` (texto largo en tarjeta con borde), `texto_…` (texto largo dentro de otra celda) y `panel_…` (panel violeta). Se inyecta con `st.html`, que descarta la hoja si contiene `<`: los SVG van codificados con `%3C`. Probado con Streamlit 1.69 |
+| `.streamlit/config.toml` | Tema único, solo claro, y `toolbarMode = "minimal"` (sin menú ni botón «Deploy»). Requiere Streamlit 1.69+. Ver `DISENO.md` |
+| `estilos.css` | Lo que el tema no cubre. Se inyecta con `st.html`. Ver `DISENO.md` |
+| `DISENO.md` | Guía visual: estilo, animaciones, claves con significado y trampas de Streamlit |
 | `OpenNote Style/` | Guía de estilo de referencia (`DESIGN.md` y tokens), bajada de styles.refero.design. La app no la carga |
+| `.claude/` | Skills de diseño y animación, y `launch.json` para abrir la demo (8501) y la app (8502). La app no las usa |
 | `README.md` | Guía de puesta en marcha para humanos |
 
 ## Cómo funciona
@@ -87,7 +103,8 @@ Pruebas sin gastar tokens: `python tests/smoke_test.py`. Usa `streamlit.testing.
 - [x] Flujo Investigar: resúmenes de links/PDFs/texto pegado + síntesis con voz y citas APA.
 - [x] Modo «Tu borrador»: corregir / pulir / desarrollar notas, vista de cambios y observaciones de citas. Vista de cambios también en Reescribir.
 - [x] Probada con APIs simuladas (login, crear investigación, resumir, síntesis, pulir borrador, vista de cambios, quitar fuente, reescritura, costos).
-- [ ] Puesta en marcha real (ver **Paso 0** de la hoja de ruta).
+- [x] Rediseño al estilo Opennote con animaciones sutiles, ya en `main` (pull request 2).
+- [ ] Puesta en marcha real: **es lo siguiente** (0.3 en la hoja de ruta). Todavía no se ha probado con las claves reales, ni con Supabase ni con la API de Claude.
 
 Tamaño actual: `app.py` ~670 líneas.
 
@@ -103,28 +120,17 @@ Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso
 - [x] **0.2 Entorno local:** crear `.venv`, `pip install -r requirements.txt`, correr `python tests/smoke_test.py`. _(Verificado en la PC de Angelo con Python 3.14.)_
 - [ ] **0.3 Claves (Angelo):** API key en console.anthropic.com con límite de gasto mensual; proyecto en Supabase; correr `schema.sql` en el SQL Editor; copiar la plantilla a `.streamlit/secrets.toml` y rellenarla.
 - [ ] **0.4 Prueba real con Haiku** (barato): `streamlit run app.py`, crear una tarjeta de voz, una investigación con 2–3 links reales (incluir un PDF), una síntesis y un borrador pulido en cada modo. Anotar aquí qué links fallaron y qué ajustes de prompts hacen falta.
-- [ ] **0.5 Desplegar:** repo privado en GitHub, app en share.streamlit.io, pegar los secrets en *Advanced settings*, probar el link desde el celular y pasárselo a ella con la contraseña.
+- [ ] **0.5 Desplegar:** app en share.streamlit.io desde la rama `main`, pegar los secrets en *Advanced settings*, probar el link desde el celular y pasárselo a ella con la contraseña. Pasos en el README.
 
 ### Nivel 1 — Diseño pulido en Streamlit (meta: una tarde)
 
-Dirección visual (decidida por Angelo el 25 de diciembre de 2026): **estilo Opennote**, un cuaderno de papel marfil, según `OpenNote Style/DESIGN.md`. Reemplaza al estilo Apple anterior. **Solo modo claro**: ella no usa el oscuro. Reglas:
-
-- Fondo y celdas marfil `#fffdf8`, nunca blanco puro. Se separa con líneas de 1px (`#e5e5e5`; controles `#d1d1d1`), sin sombras. Radio único de 10px.
-- Títulos en serif (Iowan Old Style en equipos Apple, Source Serif en los demás), peso 400, nunca en negrita. Todo lo demás en letra sans, también los textos largos.
-- Sepia `#512906` es el único color de botón lleno, y hay un solo botón lleno por pantalla: en Investigar lo es «Pulir mi borrador», y «Resumir links» mientras no haya fichas ni borrador guardado. En Tarjeta de voz, «Generar» si aún no hay tarjeta y «Guardar» si ya la hay. Los demás botones llevan solo contorno.
-- Un solo panel violeta `#242d64` por pantalla: el gasto en Uso y costos, y la bienvenida cuando no hay investigaciones.
-- Amarillo `#ffc934` solo detrás de dibujos. Avisos con tintes claros de las tintas. En la vista de cambios, granate tachado es lo quitado y verde subrayado lo agregado.
-- El borrador de Investigar se escribe sobre papel rayado. Dibujos de línea en la entrada, en la bienvenida y al margen en pantallas de 1480 px o más.
-- Dos desvíos de la guía a propósito: el gris de texto es `#6b6b6b` (el `#8c8c8c` original da 3.3:1) y el gráfico usa versiones más claras de las tintas, porque las originales no se distinguen entre sí.
-- Contraste de texto de 4.5:1 o más; nada se comunica solo con color. Debe verse bien en un celular.
-- Animaciones sutiles, solo con CSS y de 0.25 s o menos (los dos dibujos de bienvenida, hasta 0.7 s): el botón cede al pulsarlo, el menú de voz baja desde su botón, y entran con suavidad las fichas nuevas, el resultado recién pulido y los avisos. No se animan pestañas, texto en streaming, borrador ni gráficos. Con «movimiento reducido» en el sistema, lo nuevo solo aparece, sin moverse.
-- Para animar algo recién creado, usar `animar_entrada(claves)` de `app.py`. No cambiar la `key` del bloque para eso: Streamlit lo rehace y se pierden la pestaña o la ficha abiertas. Tampoco poner una animación fija en contenido de una pestaña: se repetiría cada vez que ella vuelve.
+La dirección visual, las animaciones y las reglas para tocar la interfaz están en **`DISENO.md`**.
 
 - [x] **1.1 Tema:** `.streamlit/config.toml` con el tema claro, letras, radios de borde y colores del gráfico.
 - [x] **1.2 CSS propio:** un archivo `estilos.css` inyectado con `st.html(ruta)`, limitado a lo que el tema no cubre: tarjetas, tipografía de lectura, espaciados. Usar selectores estables (`data-testid` y las clases `st-key-…` de los `key=`) y evitar clases internas generadas por Streamlit, que cambian entre versiones.
 - [x] **1.3 Fichas** (como lista agrupada desplegable): autor (año) y título bien jerarquizados, resumen legible, referencia APA en letra más pequeña, acciones (abrir fuente, quitar) discretas.
 - [x] **1.4 Pasos visibles en Investigar:** "1. Fuentes", "2. Síntesis (opcional)" y "3. Tu borrador", con un indicador de estado (cuántas fichas hay, si hay síntesis, si el borrador ya está pulido). El paso 3 es el protagonista.
-- [ ] **1.5 Estados vacíos y mensajes:** cada pantalla sin datos explica qué hacer; los errores dicen qué pasó y cómo seguir, en español sencillo.
+- [ ] **1.5 Estados vacíos y mensajes** _(sesión de diseño)_: cada pantalla sin datos explica qué hacer; los errores dicen qué pasó y cómo seguir, en español sencillo. Conviene hacerla después de 0.4, que mostrará qué mensajes faltan.
 - [x] **1.6 Pantalla de login** con el nombre de la app y una línea de bienvenida.
 
 Restricción: en el nivel 1 **no se toca la lógica** (BD, prompts, llamadas a Claude). Solo presentación.
@@ -136,7 +142,7 @@ Restricción: en el nivel 1 **no se toca la lógica** (BD, prompts, llamadas a C
 - [ ] **2.3 Exportar a .docx** el borrador pulido (y la síntesis) con `python-docx` y `st.download_button`, con referencias en sangría francesa.
 - [x] **2.4 Vista de cambios** (`diff_html()`): hecha en «Tu borrador» y en Reescribir.
 - [ ] **2.4b Guardado automático del borrador** mientras ella escribe (hoy se guarda con un botón o al pulir).
-- [ ] **2.5 Revisión en celular:** ancho angosto, columnas que se apilan, botones fáciles de tocar.
+- [ ] **2.5 Revisión en celular** _(sesión de diseño)_: ya se apilan las columnas, caben las cinco pestañas y los botones miden 44 px (visto en un ancho simulado de 375 px). Falta probar en su celular real, después de 0.5.
 - [ ] **2.6 (Opcional) Asistente paso a paso** en Investigar en lugar de una sola página larga, guardando el paso actual en `st.session_state`.
 
 ### Después
@@ -154,13 +160,13 @@ Rehacer el frontend en Next.js/React con la lógica de Python como API (FastAPI)
 ### Prompts sugeridos para Angelo
 
 ```
-Lee CLAUDE.md y guíame con el Paso 0 para poner la app en marcha.
+Lee CLAUDE.md y guíame con el Paso 0 desde la tarea 0.3 para poner la app en marcha.
 ```
 ```
-Sigue la hoja de ruta de CLAUDE.md: haz la tarea 1.1 y muéstrame qué cambió.
+Esta sesión es de funciones y despliegue. Lee CLAUDE.md y sigue con la siguiente tarea.
 ```
 ```
-Haz las tareas 1.2 a 1.4 del nivel 1. No cambies la lógica.
+Esta sesión es solo de diseño. Lee CLAUDE.md y DISENO.md y haz la tarea 1.5.
 ```
 ```
 Implementa 2.1 y 2.2 (MarkItDown y subida de archivos). Actualiza requirements.txt, el smoke test y CLAUDE.md.
