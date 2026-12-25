@@ -88,6 +88,11 @@ for k,v in {"APP_PASSWORD":"clave","ANTHROPIC_API_KEY":"x","SUPABASE_URL":"u","S
 at.run(); at.text_input[0].input("clave"); at.button[0].click(); at.run()
 assert any("st-key-lectura" in h.proto.body for h in at.get("html")), "falta estilos.css"
 def btn(label): return [b for b in at.button if b.label==label][0]
+# un solo tema: con theme.light o theme.dark, Streamlit volvería a ofrecer el modo oscuro
+import tomllib
+tema=tomllib.loads((RAIZ / ".streamlit/config.toml").read_text(encoding="utf-8"))["theme"]
+assert tema["base"]=="light" and not {"light","dark"} & set(tema)
+assert "<" not in (RAIZ / "estilos.css").read_text(encoding="utf-8"), "st.html descarta un CSS que contenga <"
 # crear investigación
 ti=[t for t in at.text_input if t.label=="Título"][0]; ti.input("Ansiedad académica")
 [t for t in at.text_area if t.label.startswith("Consigna o tema del")][0].input("Explica la relación entre sueño y ansiedad.")
@@ -96,7 +101,10 @@ print("exc crear:", at.exception, "| sel:", at.selectbox(key="sel_inv").value)
 # resumir links
 iid=Q.store["investigaciones"][0]["id"]
 at.text_area(key=f"links_{iid}").input("https://ejemplo.org/a\nhttps://malo.org/b\nhttps://ejemplo.org/a"); at.run()
+def animados(): return " ".join(str(h.proto.body) for h in at.get("html") if "animation: var(--entrada)" in str(h.proto.body))
+assert not animados()
 btn("Resumir links").click(); at.run()
+assert ".st-key-ficha_" in animados(), "la ficha nueva entra con animación"
 print("exc resumir:", at.exception)
 print("avisos:", [w.value for w in at.success]+[w.value for w in at.warning])
 print("fuentes:", len(Q.store["fuentes"]), Q.store["fuentes"][0]["autor"], Q.store["fuentes"][0]["anio"])
@@ -108,11 +116,21 @@ print("prompt síntesis incluye cita y tarjeta:", "(Pérez, 2021)" in calls[-1][
 print("usos:", [u["tipo_uso"] for u in Q.store["usos"]], "costo total:", round(sum(u["costo_usd"] for u in Q.store["usos"]),4))
 # historial y uso tabs render
 print("métricas:", [m.value for m in at.metric])
+# sin barra lateral: el gasto está en «Uso y costos» y la voz y el modelo, en el menú de ajustes
+assert not len(at.sidebar) and [m.label for m in at.metric][0]=="Gasto de este mes"
+at.radio(key="sel_modelo").set_value("Haiku 5.5 (más barato)"); at.run()
+assert not at.exception and at.selectbox(key="sel_voz").value=="Ana"
+# fechas con y sin microsegundos, como las devuelve PostgreSQL
+Q.store["usos"][0]["creado"]="2026-12-20T17:00:00.123456+00:00"; at.run()
+assert not at.exception
 # pulir borrador propio
 at.text_area(key=f"borr_{iid}").input("- la falta de sueño aumenta la ansiedad, eso dice el estudio"); at.run()
 at.button(key=f"pulir_{iid}").click(); at.run()
+assert ".st-key-resultado" in animados() and ".st-key-ficha_" not in animados()
+at.run(); assert not animados(), "la animación dura una sola recarga"
 inv0=Q.store["investigaciones"][0]
 print("exc pulido:", at.exception)
+assert kw[-1]["model"]=="claude-haiku-5-5", "el modelo elegido en los ajustes no llegó a la llamada"
 print("pulido:", inv0["pulido"], "| obs:", inv0["observaciones"], "| base guardada:", inv0["pulido_base"][:20])
 print("prompt pulido incluye fichas y modo:", "(Pérez, 2021)" in calls[-1][1], "Además de corregir" in calls[-1][1])
 r2_html=[m.value for m in at.markdown if "<del" in m.value or "<ins" in m.value]

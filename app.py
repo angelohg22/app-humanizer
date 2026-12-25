@@ -16,6 +16,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+import altair as alt
 import anthropic
 import pandas as pd
 import streamlit as st
@@ -26,7 +27,7 @@ import prompts
 
 st.set_page_config(page_title="Mi voz académica", page_icon="✍️", layout="wide")
 st.html(Path(__file__).with_name("estilos.css"))      # un .css se inyecta como <style>, sin ocupar espacio
-# Tipografía de lectura: key="lectura_…" en tarjetas con borde, key="serif_…" en textos ya dentro de una celda.
+# Texto largo: key="lectura_…" en tarjetas con borde, key="texto_…" si ya está dentro de una celda. Panel violeta: key="panel_…".
 
 # ---------------------------------------------------------------- configuración
 MODELOS = {
@@ -205,7 +206,7 @@ def resumir_fuente(inv_id, doc: dict, modelo: str, perfil_id):
 
 
 def diff_html(antes: str, despues: str) -> str:
-    """HTML con lo eliminado tachado en rojo y lo agregado en verde (a nivel de palabra)."""
+    """HTML con lo eliminado tachado en granate y lo agregado subrayado en verde (a nivel de palabra)."""
     tok = lambda s: re.findall(r"\s+|\w+|[^\w\s]", s)
     a, b = tok(antes), tok(despues)
     partes = []
@@ -214,17 +215,31 @@ def diff_html(antes: str, despues: str) -> str:
         if op == "equal":
             partes.append(viejo)
         if op in ("delete", "replace") and viejo.strip():
-            partes.append(f'<del style="background:rgba(220,60,60,.18);color:inherit">{viejo}</del>')
+            partes.append(f'<del style="background:#f7eaf0;color:#5e0831">{viejo}</del>')
         if op in ("insert", "replace") and nuevo.strip():
-            partes.append(f'<ins style="background:rgba(40,160,90,.2);color:inherit;text-decoration:underline">{nuevo}</ins>')
+            partes.append(f'<ins style="background:#e3eee5;color:#0c3b1a;text-decoration:underline">{nuevo}</ins>')
     # <br> en vez de saltos: una línea en blanco cortaría el bloque HTML dentro de st.markdown
     cuerpo = "".join(partes).replace("\n", "<br>")
     return f'<div style="white-space:pre-wrap;line-height:1.7">{cuerpo}</div>'
 
 
+def animar_entrada(claves: list[str]):
+    """Anima lo recién creado, solo en esta recarga. Va en un estilo aparte y no en la key: si la key cambia,
+    Streamlit rehace el bloque y se pierden la pestaña o la ficha que ella tenía abierta."""
+    st.html("<style>" + "".join(
+        f".st-key-{c} {{ animation: var(--entrada); animation-delay: {min(n, 4) * 50}ms; }}" for n, c in enumerate(claves)
+    ) + "</style>")
+
+
 def titulo_paso(titulo: str, estado: str, listo: bool):
     """Encabezado de un paso de Investigar, con su estado al lado."""
     st.subheader(f"{titulo} :gray-badge[{'✓ ' if listo else ''}{estado}]", anchor=False)
+
+
+def recorte(texto: str, largo: int) -> str:
+    """Primeras palabras de un texto, en una sola línea, para títulos de desplegables."""
+    texto = " ".join(texto.split())
+    return texto if len(texto) <= largo else texto[:largo].rstrip() + "…"
 
 
 def bloque_copiar(texto: str):
@@ -233,22 +248,23 @@ def bloque_copiar(texto: str):
 
 
 # ---------------------------------------------------------------- interfaz
-st.title("Mi voz académica", anchor=False)
-
 lista = perfiles()
 nombres = [p["nombre"] for p in lista]
-with st.sidebar:
-    st.subheader("Tarjeta de voz")
+if st.session_state.get("sel_voz") not in nombres:      # primera visita, o la tarjeta cambió de nombre
+    st.session_state.pop("sel_voz", None)
+
+cabecera = st.container(key="cabecera", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center")
+cabecera.title("Mi voz académica", anchor=False, width="content")
+voz_en_uso = st.session_state.get("sel_voz", nombres[0] if nombres else "sin tarjeta")
+modelo_en_uso = st.session_state.get("sel_modelo", next(iter(MODELOS))).split(" (")[0]
+with cabecera.popover(f"Voz: {voz_en_uso} · {modelo_en_uso}", key="ajustes"):
     if nombres:
-        elegido = st.selectbox("Usar la tarjeta de", nombres)
+        elegido = st.selectbox("Usar la tarjeta de", nombres, key="sel_voz")
         perfil = next(p for p in lista if p["nombre"] == elegido)
     else:
         perfil = None
         st.info("Aún no hay tarjetas. Crea una en la pestaña «Tarjeta de voz».")
-    modelo = st.radio("Modelo", list(MODELOS), index=0)
-    gastado = gasto_del_mes()
-    st.metric("Gasto este mes", f"US$ {gastado:.3f}", help=f"Límite: US$ {LIMITE_MENSUAL:.2f}")
-    st.progress(min(gastado / LIMITE_MENSUAL, 1.0) if LIMITE_MENSUAL else 0.0)
+    modelo = st.radio("Modelo", list(MODELOS), key="sel_modelo")
 
 perfil_id = perfil["id"] if perfil else None
 tarjeta_activa = perfil["tarjeta"] if perfil else ""
@@ -269,6 +285,10 @@ with t_inv:
     inv = next((i for i in invs if i["titulo"] == sel_inv), None)
 
     if not inv:
+        with st.container(key="nueva_intro" if invs else "panel_inicio"):
+            st.subheader("Nueva investigación" if invs else "Empieza tu primera investigación", anchor=False)
+            st.caption("Ponle un título y pega la consigna. Después agregas tus fuentes y escribes "
+                       "tu borrador con ellas a la vista.")
         with st.form("nueva_inv", clear_on_submit=True):
             titulo = st.text_input("Título", placeholder="Ej.: Ansiedad académica en universitarios")
             consigna = st.text_area("Consigna o tema del trabajo", height=120,
@@ -284,7 +304,8 @@ with t_inv:
                     st.rerun()
     else:
         iid = inv["id"]
-        with st.expander("Consigna", expanded=not inv["consigna"]):
+        with st.expander("Consigna" + (f" · {recorte(inv['consigna'], 90)}" if inv["consigna"] else ""),
+                         expanded=not inv["consigna"], key=f"exp_cons_{iid}"):
             nueva_consigna = st.text_area("Consigna o tema", value=inv["consigna"], key=f"cons_{iid}",
                                           label_visibility="collapsed", height=100)
             if nueva_consigna != inv["consigna"] and st.button("Guardar consigna"):
@@ -293,167 +314,194 @@ with t_inv:
 
         fichas = fuentes_de(iid)
 
-        # Paso 1: fuentes
-        titulo_paso("1. Fuentes", {0: "Sin fichas", 1: "1 ficha"}.get(len(fichas), f"{len(fichas)} fichas"), bool(fichas))
-        for aviso in st.session_state.pop("avisos", []):
-            (st.success if aviso[0] == "ok" else st.warning)(aviso[1])
-        links = st.text_area("Links de artículos, informes o PDFs (uno por línea)", key=f"links_{iid}", height=110)
-        if st.button("Resumir links", type="secondary" if fichas else "primary"):
-            ya = {f["url"] for f in fichas}
-            urls = list(dict.fromkeys(u.strip() for u in links.splitlines() if u.strip()))
-            pendientes = [u for u in urls if u not in ya]
-            avisos = [("aviso", f"Ya estaba resumido: {u}") for u in urls if u in ya]
-            if not pendientes and not avisos:
-                st.warning("Pega al menos un link.")
-            elif pendientes and presupuesto_ok():
-                barra = st.progress(0.0, text="Leyendo fuentes…")
-                for k, url in enumerate(pendientes):
-                    barra.progress(k / len(pendientes), text=f"Resumiendo {k + 1} de {len(pendientes)}: {url[:80]}")
-                    if not presupuesto_ok(mostrar=False):
-                        avisos.append(("aviso", "Se alcanzó el límite mensual; quedaron links sin resumir."))
-                        break
-                    try:
-                        f = resumir_fuente(iid, fuentes.extraer(url), modelo, perfil_id)
-                        avisos.append(("ok", f"Resumido: {f['autor'] or f['titulo']} ({f['anio']})"))
-                    except fuentes.ErrorFuente as e:
-                        avisos.append(("aviso", f"{url} — {e}"))
-                    except anthropic.APIError as e:
-                        avisos.append(("aviso", f"{url} — error de la API de Claude: {e}"))
-                st.session_state.avisos = avisos
-                st.rerun()
-            else:
-                st.session_state.avisos = avisos
-                st.rerun()
+        # Mesa de trabajo: el material a la izquierda y su borrador a la derecha. En pantallas angostas
+        # las columnas se apilan (estilos.css) y queda el orden 1, 2, 3.
+        material, escritorio = st.container(key="mesa").columns([5, 7], gap="large")
 
-        with st.expander("¿Un link no se pudo leer? Pega el texto de la fuente"):
-            with st.form(f"manual_{iid}", clear_on_submit=True):
-                c1, c2, c3 = st.columns([3, 2, 1])
-                m_titulo = c1.text_input("Título")
-                m_autor = c2.text_input("Autor(es)")
-                m_anio = c3.text_input("Año")
-                m_url = st.text_input("Link o datos de publicación (opcional)")
-                m_texto = st.text_area("Texto de la fuente", height=200)
-                if st.form_submit_button("Resumir texto"):
-                    if len(m_texto.strip()) < fuentes.MIN_CARACTERES:
-                        st.warning("Pega más texto de la fuente.")
-                    elif presupuesto_ok():
-                        doc = {"url": m_url.strip(), "titulo": m_titulo, "autor": m_autor,
-                               "fecha": m_anio, "texto": m_texto.strip()}
+        with material:
+            # Paso 1: fuentes
+            titulo_paso("1. Fuentes", {0: "Sin fichas", 1: "1 ficha"}.get(len(fichas), f"{len(fichas)} fichas"), bool(fichas))
+            avisos_previos = st.session_state.pop("avisos", [])
+            for tipo_aviso, texto_aviso in avisos_previos:
+                (st.success if tipo_aviso == "ok" else st.warning)(texto_aviso)
+            if any(t != "ok" for t, _ in avisos_previos):
+                st.caption("Si un link no se puede leer, abre «Agregar fuentes» → «Pegar texto» y pega ahí su contenido.")
+            lista_fichas = st.container(key="fichas", gap=None) if fichas else None
+            nuevas = sum(t == "ok" for t, _ in avisos_previos)
+            if nuevas:                                    # la lista va por fecha: las nuevas son las últimas
+                animar_entrada([f"ficha_{f['id']}" for f in fichas[-nuevas:]])
+            for f in fichas:
+                with lista_fichas.container(key=f"ficha_{f['id']}").expander(
+                        f"**{f['autor'] or 'Sin autor'} ({f['anio']})** · {f['titulo'] or f['url']}"):
+                    with st.container(key=f"texto_ficha_{f['id']}"):
+                        st.markdown(f["resumen"])
+                    st.caption(f["referencia"])
+                    with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+                        if f["url"].startswith("http"):
+                            st.link_button("Abrir fuente", f["url"], type="tertiary")
+                        if st.button("Quitar esta fuente", key=f"del_{f['id']}", type="tertiary"):
+                            db().table("fuentes").delete().eq("id", f["id"]).execute()
+                            st.rerun()
+
+            with st.expander("Agregar fuentes", expanded=not fichas, key=f"exp_fuentes_{iid}_{bool(fichas)}"):
+                por_link, por_texto = st.tabs(["Con links", "Pegar texto"])
+                with por_link:
+                    links = st.text_area("Links de artículos, informes o PDFs (uno por línea)", key=f"links_{iid}", height=110)
+                    if st.button("Resumir links", type="secondary" if fichas else "primary"):
+                        ya = {f["url"] for f in fichas}
+                        urls = list(dict.fromkeys(u.strip() for u in links.splitlines() if u.strip()))
+                        pendientes = [u for u in urls if u not in ya]
+                        avisos = [("aviso", f"Ya estaba resumido: {u}") for u in urls if u in ya]
+                        if not pendientes and not avisos:
+                            st.warning("Pega al menos un link.")
+                        elif pendientes and presupuesto_ok():
+                            barra = st.progress(0.0, text="Leyendo fuentes…")
+                            for k, url in enumerate(pendientes):
+                                barra.progress(k / len(pendientes), text=f"Resumiendo {k + 1} de {len(pendientes)}: {url[:80]}")
+                                if not presupuesto_ok(mostrar=False):
+                                    avisos.append(("aviso", "Se alcanzó el límite mensual; quedaron links sin resumir."))
+                                    break
+                                try:
+                                    f = resumir_fuente(iid, fuentes.extraer(url), modelo, perfil_id)
+                                    avisos.append(("ok", f"Resumido: {f['autor'] or f['titulo']} ({f['anio']})"))
+                                except fuentes.ErrorFuente as e:
+                                    avisos.append(("aviso", f"{url} — {e}"))
+                                except anthropic.APIError as e:
+                                    avisos.append(("aviso", f"{url} — error de la API de Claude: {e}"))
+                            st.session_state.avisos = avisos
+                            st.rerun()
+                        else:
+                            st.session_state.avisos = avisos
+                            st.rerun()
+                with por_texto:
+                    st.caption("Para una fuente que la app no pudo leer desde su link.")
+                    with st.form(f"manual_{iid}", clear_on_submit=True):
+                        m_titulo = st.text_input("Título")
+                        c1, c2 = st.columns([2, 1])
+                        m_autor = c1.text_input("Autor(es)")
+                        m_anio = c2.text_input("Año")
+                        m_url = st.text_input("Link o datos de publicación (opcional)")
+                        m_texto = st.text_area("Texto de la fuente", height=200)
+                        if st.form_submit_button("Resumir texto"):
+                            if len(m_texto.strip()) < fuentes.MIN_CARACTERES:
+                                st.warning("Pega más texto de la fuente.")
+                            elif presupuesto_ok():
+                                doc = {"url": m_url.strip(), "titulo": m_titulo, "autor": m_autor,
+                                       "fecha": m_anio, "texto": m_texto.strip()}
+                                try:
+                                    f = resumir_fuente(iid, doc, modelo, perfil_id)
+                                    st.session_state.avisos = [("ok", f"Resumido: {f['autor'] or f['titulo']} ({f['anio']})")]
+                                except (fuentes.ErrorFuente, anthropic.APIError) as e:
+                                    st.session_state.avisos = [("aviso", f"No se pudo resumir: {e}")]
+                                st.rerun()
+
+            # Paso 2: síntesis (opcional, como referencia)
+            titulo_paso("2. Síntesis", "Lista" if inv["sintesis"] else "Opcional", bool(inv["sintesis"]))
+            st.caption("Úsala como guía para entender el tema. Lo ideal es que el texto final salga de tu borrador (paso 3).")
+            lugar_sintesis = st.container()               # el texto va antes que las opciones para generarlo
+            with st.expander("Volver a generar" if inv["sintesis"] else "Generar una síntesis", key=f"exp_sintesis_{iid}"):
+                if not perfil:
+                    st.info("Sin tarjeta de voz la síntesis sonará natural, pero no a ti.")
+                palabras = st.slider("Extensión aproximada (palabras)", 300, 3000, 800, step=100)
+                tipo_s = st.selectbox("Tipo de trabajo", prompts.TIPOS, key="tipo_sintesis")
+                enfoque = st.text_input("Énfasis o estructura (opcional)",
+                                        placeholder="Ej.: empezar por las causas, comparar enfoques")
+                sintetizar = st.button("Sintetizar con mi voz", disabled=not fichas)
+                if not fichas:
+                    st.caption("Primero agrega al menos una fuente.")
+            with lugar_sintesis:
+                if sintetizar:
+                    if presupuesto_ok():
+                        uso = {}
+                        msg = prompts.mensaje_sintesis(inv["consigna"], tarjeta_activa, tipo_s, palabras, enfoque, fichas)
                         try:
-                            f = resumir_fuente(iid, doc, modelo, perfil_id)
-                            st.session_state.avisos = [("ok", f"Resumido: {f['autor'] or f['titulo']} ({f['anio']})")]
-                        except (fuentes.ErrorFuente, anthropic.APIError) as e:
-                            st.session_state.avisos = [("aviso", f"No se pudo resumir: {e}")]
+                            with st.container(border=True, key="lectura_sintesis_nueva"):
+                                sintesis = st.write_stream(llamar(
+                                    modelo, prompts.SISTEMA_SINTESIS, msg, "sintesis", uso))
+                            registrar_uso(perfil_id, "sintesis", modelo, uso["in"], uso["out"],
+                                          inv["consigna"] or inv["titulo"], sintesis, None, tipo_s)
+                            st.caption(f"{uso['in'] + uso['out']:,} tokens · US$ {costo(modelo, uso['in'], uso['out']):.4f}")
+                            if not sintesis.strip():
+                                st.warning(AVISO_VACIO)
+                            else:
+                                actualizar_investigacion(iid, sintesis=sintesis)
+                                if uso.get("cortado"):
+                                    st.warning("La síntesis se cortó por largo. Baja la extensión o vuelve a generarla.")
+                                bloque_copiar(sintesis)
+                        except anthropic.APIError as e:
+                            st.error(f"Error de la API de Claude: {e}")
+                elif inv["sintesis"]:
+                    with st.container(border=True, key="lectura_sintesis"):
+                        st.markdown(inv["sintesis"])
+                    bloque_copiar(inv["sintesis"])
+                if sintetizar or inv["sintesis"]:
+                    st.caption("Revisa que cada cita diga lo que la fuente realmente dice.")
+
+        with escritorio:
+            # Paso 3: borrador propio y pulido
+            estado_borrador = "Pulido" if inv.get("pulido") else "En curso" if inv.get("borrador") else "Sin empezar"
+            titulo_paso("3. Tu borrador", estado_borrador, bool(inv.get("pulido")))
+            st.caption("Escribe con tus palabras a partir de las fichas. Puede estar desordenado, "
+                       "con errores o en viñetas: la app lo pule sin cambiar tus ideas.")
+            borrador = st.text_area("Tu borrador", value=inv.get("borrador") or "", key=f"borr_{iid}",
+                                    height=420, label_visibility="collapsed",
+                                    placeholder="Empieza aquí. Ej.: - la falta de sueño aumenta la ansiedad (Pérez 2021) ...")
+            c1, c2 = st.columns(2)
+            modo = c1.selectbox("Qué hacer con el borrador", list(prompts.MODOS_PULIDO), index=1, key=f"modo_{iid}")
+            tipo_p = c2.selectbox("Tipo de trabajo", prompts.TIPOS, key=f"tipo_p_{iid}")
+            fila = st.container(horizontal=True)
+            if fila.button("Guardar borrador", key=f"save_b_{iid}"):
+                actualizar_investigacion(iid, borrador=borrador)
+                st.toast("Borrador guardado.")
+            if fila.button("Pulir mi borrador", type="primary" if fichas or inv.get("borrador") else "secondary",
+                           key=f"pulir_{iid}"):
+                if len(borrador.strip()) < 40:
+                    st.warning("Escribe un poco más antes de pulir.")
+                elif len(borrador) > MAX_CARACTERES:
+                    st.warning(f"El borrador es muy largo. Pule por secciones de hasta {MAX_CARACTERES:,} caracteres.")
+                elif presupuesto_ok():
+                    uso = {}
+                    msg = prompts.mensaje_pulido(borrador, tarjeta_activa, tipo_p, modo, inv["consigna"], fichas)
+                    try:
+                        with st.container(border=True, key="lectura_pulido_nuevo"):
+                            bruto = st.write_stream(llamar(modelo, prompts.SISTEMA_PULIDO, msg, "pulido", uso))
+                        pulido, obs = prompts.separar_observaciones(bruto)
+                        registrar_uso(perfil_id, "pulido", modelo, uso["in"], uso["out"], borrador, pulido, modo, tipo_p)
+                        if not pulido:
+                            actualizar_investigacion(iid, borrador=borrador)
+                            st.session_state[f"aviso_pulido_{iid}"] = AVISO_VACIO
+                        else:
+                            actualizar_investigacion(iid, borrador=borrador, pulido=pulido,
+                                                     pulido_base=borrador, observaciones=obs)
+                            st.session_state.recien_pulido = True
+                            if uso.get("cortado"):
+                                st.session_state[f"aviso_pulido_{iid}"] = (
+                                    "La respuesta se cortó por largo: puede faltar el final del texto o de las "
+                                    "observaciones. Pule el borrador por secciones.")
                         st.rerun()
+                    except anthropic.APIError as e:
+                        st.error(f"Error de la API de Claude: {e}")
 
-        lista_fichas = st.container(key="fichas", gap=None) if fichas else None
-        for f in fichas:
-            with lista_fichas.expander(f"**{f['autor'] or 'Sin autor'} ({f['anio']})** · {f['titulo'] or f['url']}"):
-                with st.container(key=f"serif_ficha_{f['id']}"):
-                    st.markdown(f["resumen"])
-                st.caption(f["referencia"])
-                with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
-                    if f["url"].startswith("http"):
-                        st.link_button("Abrir fuente", f["url"], type="tertiary")
-                    if st.button("Quitar esta fuente", key=f"del_{f['id']}", type="tertiary"):
-                        db().table("fuentes").delete().eq("id", f["id"]).execute()
-                        st.rerun()
-
-        # Paso 2: síntesis (opcional, como referencia)
-        titulo_paso("2. Síntesis", "Lista" if inv["sintesis"] else "Opcional", bool(inv["sintesis"]))
-        st.caption("Úsala como guía para entender el tema. Lo ideal es que el texto final salga de tu borrador (paso 3).")
-        if not perfil:
-            st.info("Sin tarjeta de voz la síntesis sonará natural, pero no a ti.")
-        c1, c2 = st.columns(2)
-        palabras = c1.slider("Extensión aproximada (palabras)", 300, 3000, 800, step=100)
-        tipo_s = c2.selectbox("Tipo de trabajo", prompts.TIPOS, key="tipo_sintesis")
-        enfoque = st.text_input("Énfasis o estructura (opcional)",
-                                placeholder="Ej.: empezar por las causas, comparar enfoques, cerrar con implicancias")
-        if st.button("Sintetizar con mi voz", disabled=not fichas):
-            if presupuesto_ok():
-                uso = {}
-                msg = prompts.mensaje_sintesis(inv["consigna"], tarjeta_activa, tipo_s, palabras, enfoque, fichas)
-                try:
-                    with st.container(border=True, key="lectura_sintesis_nueva"):
-                        sintesis = st.write_stream(llamar(
-                            modelo, prompts.SISTEMA_SINTESIS, msg, "sintesis", uso))
-                    registrar_uso(perfil_id, "sintesis", modelo, uso["in"], uso["out"],
-                                  inv["consigna"] or inv["titulo"], sintesis, None, tipo_s)
-                    st.caption(f"{uso['in'] + uso['out']:,} tokens · US$ {costo(modelo, uso['in'], uso['out']):.4f}")
-                    if not sintesis.strip():
-                        st.warning(AVISO_VACIO)
-                    else:
-                        actualizar_investigacion(iid, sintesis=sintesis)
-                        if uso.get("cortado"):
-                            st.warning("La síntesis se cortó por largo. Baja la extensión o vuelve a generarla.")
-                        bloque_copiar(sintesis)
-                except anthropic.APIError as e:
-                    st.error(f"Error de la API de Claude: {e}")
-        elif inv["sintesis"]:
-            with st.container(border=True, key="lectura_sintesis"):
-                st.markdown(inv["sintesis"])
-            bloque_copiar(inv["sintesis"])
-        st.caption("Revisa que cada cita diga lo que la fuente realmente dice.")
-
-        # Paso 3: borrador propio y pulido
-        estado_borrador = "Pulido" if inv.get("pulido") else "En curso" if inv.get("borrador") else "Sin empezar"
-        titulo_paso("3. Tu borrador", estado_borrador, bool(inv.get("pulido")))
-        st.caption("Escribe con tus palabras a partir de las fichas. Puede estar desordenado, "
-                   "con errores o en viñetas: la app lo pule sin cambiar tus ideas.")
-        borrador = st.text_area("Tu borrador", value=inv.get("borrador") or "", key=f"borr_{iid}",
-                                height=320, label_visibility="collapsed",
-                                placeholder="Empieza aquí. Ej.: - la falta de sueño aumenta la ansiedad (Pérez 2021) ...")
-        c1, c2 = st.columns(2)
-        modo = c1.selectbox("Qué hacer con el borrador", list(prompts.MODOS_PULIDO), index=1, key=f"modo_{iid}")
-        tipo_p = c2.selectbox("Tipo de trabajo", prompts.TIPOS, key=f"tipo_p_{iid}")
-        fila = st.container(horizontal=True)
-        if fila.button("Guardar borrador", key=f"save_b_{iid}"):
-            actualizar_investigacion(iid, borrador=borrador)
-            st.toast("Borrador guardado.")
-        if fila.button("Pulir mi borrador", type="primary", key=f"pulir_{iid}"):
-            if len(borrador.strip()) < 40:
-                st.warning("Escribe un poco más antes de pulir.")
-            elif len(borrador) > MAX_CARACTERES:
-                st.warning(f"El borrador es muy largo. Pule por secciones de hasta {MAX_CARACTERES:,} caracteres.")
-            elif presupuesto_ok():
-                uso = {}
-                msg = prompts.mensaje_pulido(borrador, tarjeta_activa, tipo_p, modo, inv["consigna"], fichas)
-                try:
-                    with st.container(border=True, key="lectura_pulido_nuevo"):
-                        bruto = st.write_stream(llamar(modelo, prompts.SISTEMA_PULIDO, msg, "pulido", uso))
-                    pulido, obs = prompts.separar_observaciones(bruto)
-                    registrar_uso(perfil_id, "pulido", modelo, uso["in"], uso["out"], borrador, pulido, modo, tipo_p)
-                    if not pulido:
-                        actualizar_investigacion(iid, borrador=borrador)
-                        st.session_state[f"aviso_pulido_{iid}"] = AVISO_VACIO
-                    else:
-                        actualizar_investigacion(iid, borrador=borrador, pulido=pulido,
-                                                 pulido_base=borrador, observaciones=obs)
-                        if uso.get("cortado"):
-                            st.session_state[f"aviso_pulido_{iid}"] = (
-                                "La respuesta se cortó por largo: puede faltar el final del texto o de las "
-                                "observaciones. Pule el borrador por secciones.")
-                    st.rerun()
-                except anthropic.APIError as e:
-                    st.error(f"Error de la API de Claude: {e}")
-
-        if f"aviso_pulido_{iid}" in st.session_state:   # sobrevive al st.rerun() tras pulir
-            st.warning(st.session_state.pop(f"aviso_pulido_{iid}"))
-        if inv.get("pulido"):
-            st.markdown("**Resultado**")
-            r1, r2, r3 = st.tabs(["Texto pulido", "Ver cambios", "Para revisar"])
-            with r1:
-                with st.container(border=True, key="lectura_pulido"):
-                    st.markdown(inv["pulido"])
-                bloque_copiar(inv["pulido"])
-            with r2:
-                st.caption("Tachado en rojo: lo que se quitó. Subrayado en verde: lo que se agregó.")
-                with st.container(border=True, key="lectura_cambios"):
-                    st.markdown(diff_html(inv.get("pulido_base") or "", inv["pulido"]), unsafe_allow_html=True)
-            with r3:
-                st.markdown(inv.get("observaciones") or "- Sin observaciones.")
-            if inv.get("pulido_base") and inv["pulido_base"] != borrador:
-                st.caption("Cambiaste el borrador después de pulirlo: vuelve a pulir para ver el resultado actualizado.")
+            if f"aviso_pulido_{iid}" in st.session_state:   # sobrevive al st.rerun() tras pulir
+                st.warning(st.session_state.pop(f"aviso_pulido_{iid}"))
+            if st.session_state.pop("recien_pulido", False):
+                animar_entrada(["resultado"])
+            if inv.get("pulido"):
+                with st.container(key="resultado"):
+                    st.markdown("#### Resultado")
+                    r1, r2, r3 = st.tabs(["Texto pulido", "Ver cambios", "Para revisar"])
+                    with r1:
+                        with st.container(border=True, key="lectura_pulido"):
+                            st.markdown(inv["pulido"])
+                        bloque_copiar(inv["pulido"])
+                    with r2:
+                        st.caption("Tachado en granate: lo que se quitó. Subrayado en verde: lo que se agregó.")
+                        with st.container(border=True, key="lectura_cambios"):
+                            st.markdown(diff_html(inv.get("pulido_base") or "", inv["pulido"]), unsafe_allow_html=True)
+                    with r3:
+                        st.markdown(inv.get("observaciones") or "- Sin observaciones.")
+                    if inv.get("pulido_base") and inv["pulido_base"] != borrador:
+                        st.caption("Cambiaste el borrador después de pulirlo: vuelve a pulir para ver el resultado actualizado.")
 
 # --- Reescribir
 with t_rew:
@@ -464,11 +512,11 @@ with t_rew:
         c1, c2 = st.columns(2)
         nivel = c1.selectbox("Cuánto cambiar", list(prompts.NIVELES), index=1)
         tipo = c2.selectbox("Tipo de trabajo", prompts.TIPOS)
-        ir = st.button("Reescribir con mi voz", type="primary", use_container_width=True)
+        ir = st.button("Reescribir con mi voz", type="primary", width="stretch")
         st.caption("Conserva citas (Autor, año), cifras, referencias y términos técnicos. "
                    "Funciona mejor con borradores e ideas propias.")
     with der:
-        st.markdown("**Texto reescrito**")
+        st.markdown("#### Texto reescrito")
         if ir:
             if not texto.strip():
                 st.warning("Pega primero tu borrador.")
@@ -495,10 +543,12 @@ with t_rew:
         elif st.session_state.get("ultimo"):
             with st.container(border=True, key="lectura_reescrito"):
                 st.write(st.session_state.ultimo)
+        else:
+            st.info("Aquí aparecerá el texto con tu voz, junto a la vista de cambios.")
         if st.session_state.get("ultimo"):
             bloque_copiar(st.session_state.ultimo)
             if st.session_state.get("ultimo_original"):
-                with st.expander("Ver cambios"), st.container(key="serif_cambios_reescrito"):
+                with st.expander("Ver cambios"), st.container(key="texto_cambios_reescrito"):
                     st.markdown(diff_html(st.session_state.ultimo_original, st.session_state.ultimo),
                                 unsafe_allow_html=True)
 
@@ -509,14 +559,18 @@ with t_card:
     actual = next((p for p in lista if p["nombre"] == sel), None)
     izq, der = st.columns(2, gap="large")
     with izq:
-        st.markdown("1. Pega 2 a 5 textos escritos por ti, sin ayuda de IA, separados con `---`.\n"
-                    "2. Genera la tarjeta.\n3. Corrige lo que no te represente y guarda.")
+        st.subheader("1. Tus textos", anchor=False)
+        st.caption("Pega de 2 a 5 textos escritos por ti, sin ayuda de IA, separados con una línea `---`.")
         nombre = st.text_input("Nombre de la tarjeta", value=actual["nombre"] if actual else "")
         muestras = st.text_area("Tus textos de muestra", height=300, value=actual["muestras"] if actual else "")
         notas = st.text_input("Notas sobre tu estilo (opcional)", value=actual["notas"] if actual else "",
                               placeholder="Ej.: Psicología, APA 7, primera persona plural")
-        generar = st.button("Generar tarjeta con Claude")
+        # Se destaca un solo botón: generar mientras no haya tarjeta, guardar cuando ya la hay
+        hay_tarjeta = bool(st.session_state.get(f"tarjeta_{sel}", actual["tarjeta"] if actual else ""))
+        generar = st.button("Generar tarjeta con Claude", type="secondary" if hay_tarjeta else "primary")
     with der:
+        st.subheader("2. Tu tarjeta", anchor=False)
+        st.caption("Corrige lo que no te represente y guárdala.")
         if generar:
             if len(muestras.strip()) < 400:
                 st.warning("Pega un poco más de texto (al menos un par de párrafos).")
@@ -541,7 +595,7 @@ with t_card:
             st.warning(st.session_state.pop("aviso_tarjeta"))
         valor = st.session_state.get(f"tarjeta_{sel}", actual["tarjeta"] if actual else "")
         tarjeta = st.text_area("Tarjeta de voz (editable)", value=valor, height=460)
-        if st.button("Guardar tarjeta", type="primary"):
+        if st.button("Guardar tarjeta", type="primary" if hay_tarjeta else "secondary"):
             if not nombre.strip():
                 st.warning("Ponle un nombre a la tarjeta.")
             elif not actual and nombre.strip() in nombres:
@@ -557,12 +611,14 @@ with t_hist:
     filas = (db().table("usos").select("creado,tipo_uso,tipo_trabajo,texto_original,texto_resultado,costo_usd")
              .in_("tipo_uso", ["reescritura", "sintesis", "pulido"]).order("creado", desc=True).limit(30).execute().data)
     if not filas:
-        st.info("Todavía no hay síntesis, borradores pulidos ni reescrituras.")
+        st.info("Todavía no hay nada aquí. Tus síntesis, borradores pulidos y reescrituras se guardan solos al generarlos.")
+    lista_historial = st.container(key="historial", gap=None) if filas else None
     for n, f in enumerate(filas):
         fecha = pd.to_datetime(f["creado"]).tz_convert("America/Lima").strftime("%d/%m/%Y %H:%M")
         etiqueta = {"sintesis": "Síntesis", "pulido": "Borrador pulido"}.get(f["tipo_uso"], "Reescritura")
-        with st.expander(f"{fecha} · {etiqueta} · {f['tipo_trabajo'] or ''} · {f['texto_original'][:60]}…"):
-            a, b = st.container(key=f"serif_historial_{n}").columns(2)
+        detalle = " · ".join(filter(None, [fecha, f["tipo_trabajo"], recorte(f["texto_original"] or "", 60)]))
+        with lista_historial.expander(f"**{etiqueta}** · {detalle}"):
+            a, b = st.container(key=f"texto_historial_{n}").columns(2)
             a.markdown("**Consigna**" if f["tipo_uso"] == "sintesis" else "**Original**")
             a.write(f["texto_original"])
             b.markdown("**Resultado**")
@@ -571,22 +627,46 @@ with t_hist:
 
 # --- Uso y costos
 with t_uso:
+    gastado = gasto_del_mes()
+    with st.container(key="panel_gasto"):
+        st.metric("Gasto de este mes", f"US$ {gastado:.2f} de {LIMITE_MENSUAL:.2f}")
+        st.progress(min(gastado / LIMITE_MENSUAL, 1.0) if LIMITE_MENSUAL else 0.0)
+        if gastado < LIMITE_MENSUAL:
+            st.caption(f"Quedan US$ {LIMITE_MENSUAL - gastado:.2f}. Al llegar al límite, la app deja de "
+                       "llamar a Claude hasta el mes siguiente.")
+        else:
+            st.caption("Se alcanzó el límite: la app no llamará a Claude hasta el mes siguiente. "
+                       "Se puede subir en los secrets con LIMITE_MENSUAL_USD.")
     datos = db().table("usos").select("creado,tipo_uso,modelo,tokens_entrada,tokens_salida,costo_usd").execute().data
     if not datos:
-        st.info("Aún no hay consumo registrado.")
+        st.info("Aún no hay consumo registrado. Aquí verás cuánto cuesta cada tipo de uso.")
     else:
         df = pd.DataFrame(datos)
-        df["creado"] = pd.to_datetime(df["creado"]).dt.tz_convert("America/Lima")
+        # ISO8601: PostgreSQL omite los microsegundos cuando son cero y los formatos llegan mezclados
+        df["creado"] = pd.to_datetime(df["creado"], format="ISO8601").dt.tz_convert("America/Lima")
         df["mes"] = df["creado"].dt.strftime("%Y-%m")
         df["costo_usd"] = df["costo_usd"].astype(float)
         mes = df[df["mes"] == datetime.now().strftime("%Y-%m")]
-        k1, k2, k3, k4, k5 = st.columns(5)
-        k1.metric("Gasto este mes", f"US$ {mes['costo_usd'].sum():.3f}")
-        k2.metric("Fuentes resumidas", int((mes["tipo_uso"] == "resumen").sum()))
-        k3.metric("Síntesis", int((mes["tipo_uso"] == "sintesis").sum()))
-        k4.metric("Borradores pulidos", int((mes["tipo_uso"] == "pulido").sum()))
-        k5.metric("Reescrituras", int((mes["tipo_uso"] == "reescritura").sum()))
-        st.markdown("**Gasto por mes y tipo de uso (US$)**")
-        st.bar_chart(df.pivot_table(index="mes", columns="tipo_uso", values="costo_usd", aggfunc="sum").fillna(0))
+        st.subheader("Este mes", anchor=False)
+        tipos_uso = {"resumen": "Fuentes resumidas", "sintesis": "Síntesis",
+                     "pulido": "Borradores pulidos", "reescritura": "Reescrituras"}
+        for columna, (clave_uso, nombre_uso) in zip(st.container(key="conteos").columns(4), tipos_uso.items()):
+            columna.metric(nombre_uso, int((mes["tipo_uso"] == clave_uso).sum()))
+        st.subheader("Gasto por mes (US$)", anchor=False)
+        por_mes = df.pivot_table(index="mes", columns="tipo_uso", values="costo_usd", aggfunc="sum").fillna(0)
+        nombres_uso = {**tipos_uso, "tarjeta": "Tarjetas de voz"}
+        por_mes = por_mes.rename(columns=nombres_uso)
+        # Altair y no st.bar_chart: la leyenda va en dos columnas para que quepa en el celular, y el
+        # dominio fijo hace que cada tipo conserve su color aunque un mes no lo tenga.
+        largo = por_mes.rename_axis("Mes").reset_index().melt("Mes", var_name="Tipo", value_name="US$")
+        st.altair_chart(alt.Chart(largo[largo["US$"] > 0]).mark_bar(size=48, stroke="#FFFDF8", strokeWidth=2).encode(
+            x=alt.X("Mes:N", title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("US$:Q", title=None),
+            color=alt.Color("Tipo:N", title=None, scale=alt.Scale(domain=sorted(nombres_uso.values())),
+                            legend=alt.Legend(orient="bottom", columns=2)),
+            tooltip=["Mes", "Tipo", alt.Tooltip("US$:Q", format=".3f")],
+        ))
+        with st.expander("Ver los números"):
+            st.dataframe(por_mes.rename_axis("Mes").style.format("{:.3f}"))
         st.caption("Calculado con los precios del diccionario MODELOS en app.py. "
                    "El cobro real lo ves en console.anthropic.com.")

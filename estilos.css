@@ -1,230 +1,272 @@
-/* Estilo Apple de la app: lo que .streamlit/config.toml no cubre.
- * Tokens y medidas basados en github.com/dickwu/apple-design-skill (MIT).
+/* Estilo Opennote de la app: lo que .streamlit/config.toml no cubre.
+ * Referencia: «OpenNote Style/DESIGN.md». Papel marfil, líneas finas de 1px, radio único de 10px,
+ * serif sin negrita en los títulos y letra sans en todo lo demás. Sin sombras ni degradados de adorno.
  *
  * - Selectores: solo data-testid, roles ARIA y las clases st-key-… que pone app.py con key=.
  *   Nunca las clases st-emotion-cache-…, que cambian entre versiones de Streamlit.
- * - Claro/oscuro: light-dark() sigue el color-scheme que Streamlit pone en .stApp.
- * - Liquid Glass (aproximado con backdrop-filter) solo en lo que flota: pestañas principales y
- *   panel lateral. Nunca en fichas, textos ni formularios, y nunca vidrio sobre vidrio.
+ * - Un solo botón sepia a la vista; un solo panel violeta (key="panel_…") por pantalla.
+ * - Los dibujos son decorativos: van como fondo en CSS y los lectores de pantalla no los anuncian.
  */
 
+/* En :root y no en .stApp: los menús se dibujan fuera de .stApp */
+:root {
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --entrada: entrar .25s var(--ease-out) backwards;     /* la usa animar_entrada() de app.py */
+}
+
 .stApp {
-  --texto-2: light-dark(rgba(60, 60, 67, .78), rgba(235, 235, 245, .62));
-  --separador: light-dark(rgba(60, 60, 67, .2), rgba(84, 84, 88, .6));
-  --celda: light-dark(#fff, #1c1c1e);
-  --relleno: light-dark(rgba(120, 120, 128, .14), rgba(120, 120, 128, .28));
-  --relleno-2: light-dark(rgba(120, 120, 128, .22), rgba(120, 120, 128, .4));
-  --acento: light-dark(#007aff, #0a84ff);
-  --acento-texto: light-dark(#0056b5, #4aa4ff);
-  --rojo-texto: light-dark(#c4281f, #ff6961);
-  --segmento: light-dark(#fff, #636366);
-  --fondo: light-dark(#f2f2f7, #000);
-  --vidrio: light-dark(rgba(255, 255, 255, .48), rgba(58, 58, 60, .5));
-  --vidrio-panel: light-dark(rgba(255, 255, 255, .72), rgba(36, 36, 38, .78));
-  --vidrio-filtro: blur(14px) saturate(180%);
-  --vidrio-borde: light-dark(rgba(255, 255, 255, .8), rgba(255, 255, 255, .14));
-  /* brillo arriba, reflejo tenue abajo, contorno fino y sombra suave */
-  --vidrio-sombra:
-    inset 0 1px 0 light-dark(#fff, rgba(255, 255, 255, .22)),
-    inset 0 -1px 0 light-dark(rgba(255, 255, 255, .5), rgba(255, 255, 255, .06)),
-    0 0 0 .5px light-dark(rgba(0, 0, 0, .1), rgba(0, 0, 0, .6)),
-    0 8px 28px light-dark(rgba(0, 0, 0, .12), rgba(0, 0, 0, .5));
-  --lectura: ui-serif, "New York", "Source Serif", Georgia, serif;
+  color-scheme: light;
+  --papel: #fffdf8;
+  --tinta: #0a0a0a;
+  --texto-2: #6b6b6b;          /* Smoke (#8c8c8c) no llega a 4.5:1 sobre marfil */
+  --regla: #e5e5e5;
+  --borde: #d1d1d1;
+  --halo: #f9f9f9;
+  --sepia: #512906;
+  --sepia-2: #3a1d04;
+  --violeta: #242d64;
+  --granate: #5e0831;
+  --serif: "Iowan Old Style", "Source Serif", Georgia, serif;
+  --cuaderno: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 110' fill='none' stroke='%230a0a0a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M34 6L122 14L114 100L27 92Z' fill='%23ffc934' stroke='none'/%3E%3Cpath d='M62 36C50 27 31 26 15 30L13 88C30 84 49 86 62 95C75 86 94 84 111 88L109 30C93 26 74 27 62 36Z' fill='%23fffdf8'/%3E%3Cpath d='M62 36C61 55 63 75 62 94M23 43C33 41 44 42 53 47M23 54C32 52 44 53 53 58M23 65C31 63 42 64 51 68'/%3E%3Cpath d='M73 72L99 39L107 45L81 78L71 82ZM96 43L104 49M73 72L81 78'/%3E%3C/svg%3E");
+  --avion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 90' fill='none' stroke='%23fffdf8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 42L100 10L68 78L49 55ZM100 10L49 55L46 77L57 65M4 58C10 58 15 56 20 53M10 72C17 72 23 69 29 65'/%3E%3C/svg%3E");
+  --lupa: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%230a0a0a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M66 40C67 55 56 67 41 67C26 67 15 56 15 41C15 26 27 15 41 15C55 15 66 26 66 40ZM60 60L88 87M26 34C28 28 33 25 39 24M32 44C38 41 45 41 50 45'/%3E%3C/svg%3E");
+  --foco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%230a0a0a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M41 68C41 57 29 51 29 36C29 22 38 14 50 14C62 14 71 22 71 36C71 51 59 57 59 68ZM42 75L59 74M44 82L57 81M45 68L46 45L50 50L54 45L55 68M14 22L21 27M86 21L79 27M9 44L17 44M91 43L83 44'/%3E%3C/svg%3E");
+  --libros: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 90' fill='none' stroke='%230a0a0a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 66L92 62L93 76L17 80ZM22 50L88 48L88 62L23 65ZM30 34L82 27L85 41L32 48ZM26 70L27 77M34 53L34 61M74 31L76 40'/%3E%3C/svg%3E");
+  --lapiz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 90' fill='none' stroke='%230a0a0a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 70L78 16L90 28L31 82L14 86ZM71 23L83 35M18 70L31 82M48 88C60 82 70 90 82 84C90 80 96 84 102 82'/%3E%3C/svg%3E");
   -webkit-font-smoothing: antialiased;
 }
 
 /* ---------- Página ---------- */
-/* Borde de scroll: el contenido se difumina y desvanece al llegar arriba, sin barra sólida */
-[data-testid="stHeader"] { height: 3.25rem; min-height: 0; background: none; }
-[data-testid="stHeader"]::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 -1.25rem;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(color-mix(in srgb, var(--fondo) 55%, transparent), transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  -webkit-mask-image: linear-gradient(#000 50%, transparent);
-  mask-image: linear-gradient(#000 50%, transparent);
-}
-[data-testid="stMain"] { scroll-padding-top: 7rem; }
+[data-testid="stHeader"] { height: 0; min-height: 0; background: none; }
+[data-testid="stMain"] { scroll-padding-top: 5rem; }
 [data-testid="stMainBlockContainer"] {
-  max-width: 1040px;
-  padding: 4.5rem clamp(1rem, 4vw, 2.5rem) 6rem;
+  position: relative;
+  max-width: 1200px;
+  padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 6rem;
 }
-[data-testid="stHeading"] h1 { letter-spacing: -.02em; }
-[data-testid="stHeading"] h2, [data-testid="stHeading"] h3 { letter-spacing: -.015em; }
+[data-testid="stHeading"] :is(h1, h2, h3) { line-height: 1.12; letter-spacing: -.01em; }
 /* Cada paso de Investigar respira más que los elementos dentro de él */
-[data-testid="stMain"] [data-testid="stHeading"] h3 { padding-top: 1.75rem; }
+[data-testid="stMain"] [data-testid="stHeading"] h3 { padding-top: 2rem; }
 [data-testid="stCaptionContainer"] { color: var(--texto-2); opacity: 1; }
+[data-testid="stCaptionContainer"] code { white-space: nowrap; }
 /* Estado de cada paso, junto al título (Streamlit fija sus colores en línea) */
 .stApp [data-testid="stHeading"] .stMarkdownBadge {
-  margin-left: .35rem;
-  padding: .2rem .6rem;
-  border-radius: 999px;
-  background: var(--relleno) !important;
-  color: var(--texto-2) !important;
-  font-weight: 500;
+  margin-left: .5rem;
+  padding: .25rem .6rem;
+  border: 1px solid var(--regla);
+  border-radius: 10px;
+  background: none !important;
+  color: #474747 !important;
+  font-family: Inter, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: .8125rem;
+  font-weight: 400;
   letter-spacing: 0;
   vertical-align: middle;
 }
-[data-testid="stSliderThumbValue"] { color: var(--acento-texto); }
-[data-testid="stMetricValue"] { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; }
+[data-testid="stMetricValue"] { font-family: var(--serif); }
 
-/* ---------- Pestañas: control segmentado ---------- */
+/* Dibujos al margen, solo donde sobra espacio a los lados */
+@media (min-width: 1480px) {
+  [data-testid="stMainBlockContainer"]:not(:has(.st-key-login))::before,
+  [data-testid="stMainBlockContainer"]:not(:has(.st-key-login))::after {
+    content: "";
+    position: absolute;
+    top: 11rem;
+    width: 90px;
+    height: 640px;
+    pointer-events: none;
+    opacity: .55;
+  }
+  [data-testid="stMainBlockContainer"]::before {
+    left: -92px;
+    background: var(--lupa) 0 0 / 66px no-repeat, var(--libros) 14px 460px / 74px no-repeat;
+  }
+  [data-testid="stMainBlockContainer"]::after {
+    right: -92px;
+    background: var(--foco) 16px 150px / 70px no-repeat, var(--lapiz) 0 560px / 72px no-repeat;
+  }
+}
+
+/* ---------- Cabecera: título y ajustes en uso ---------- */
+.st-key-cabecera { row-gap: .25rem; }
+
+/* ---------- Pestañas: solo texto y subrayado ---------- */
 [role="tablist"] {
-  width: fit-content;
-  max-width: 100%;
-  gap: 2px;
-  padding: 3px;
+  gap: 1.5rem;
+  padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: var(--relleno);
+  border-bottom: 1px solid var(--regla);
+  border-radius: 0;
+  background: none;
 }
+[role="tablist"]::after { display: none; }      /* la línea propia de Streamlit, que duplicaría la nuestra */
 [data-testid="stTab"] {
-  min-height: 34px;
+  min-height: 44px;
   height: auto;
-  padding: 0 .95rem;
-  border-radius: 9px;
-  color: inherit;
-  transition: background .2s ease-out;
+  padding: 2px 0 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--texto-2);
+  transition: color .15s ease;
 }
-[data-testid="stTab"] p { font-size: .9375rem; font-weight: 500; }
-[data-testid="stTab"]:hover { color: inherit; background: var(--relleno); }
-[data-testid="stTab"][aria-selected="true"] {
-  color: inherit;
-  background: var(--segmento);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 3px 8px rgba(0, 0, 0, .06);
-}
-[data-testid="stTab"][aria-selected="true"] p { font-weight: 600; }
+[data-testid="stTab"] p { font-size: .9375rem; font-weight: 400; }
+[data-testid="stTab"]:hover { color: var(--tinta); background: none; }
+[data-testid="stTab"][aria-selected="true"] { color: var(--tinta); border-bottom-color: var(--tinta); }
 [data-testid="stTab"] .react-aria-SelectionIndicator { display: none; }
-
-/* Pestañas principales: cápsula de vidrio que queda fija al bajar. Las de «Resultado», que están
- * dentro de otra pestaña, son contenido y siguen sólidas. El z-index es el de la cabecera de
- * Streamlit: por encima de ella y por debajo del panel lateral. */
+/* Las principales quedan fijas al bajar, sobre el mismo papel. Las de «Resultado» y «Agregar
+ * fuentes», que están dentro de otra pestaña, no. */
 [role="tablist"]:not([data-testid="stTabPanel"] *) {
   position: sticky;
-  top: 3.25rem;
+  top: 0;
   z-index: 999990;
-  padding: 4px;
-  border: .5px solid var(--vidrio-borde);
-  border-radius: 999px;
-  background: var(--vidrio);
-  -webkit-backdrop-filter: var(--vidrio-filtro);
-  backdrop-filter: var(--vidrio-filtro);
-  box-shadow: var(--vidrio-sombra);
-}
-[role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"] { min-height: 36px; border-radius: 999px; }
-[role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"][aria-selected="true"] {
-  background: light-dark(rgba(255, 255, 255, .92), rgba(255, 255, 255, .2));
-}
-/* Con ancho de sobra, la cápsula comparte fila con el menú de Streamlit */
-@media (min-width: 1200px) {
-  [role="tablist"]:not([data-testid="stTabPanel"] *) { top: .4rem; }
+  background: var(--papel);
 }
 
-/* ---------- Panel lateral: vidrio flotante ---------- */
-[data-testid="stSidebar"] { background: transparent; border: 0; }
-[data-testid="stSidebarResizeHandle"]:not(:hover) { background: none; }
-[data-testid="stSidebar"] [data-testid="stProgressBarTrack"] { background: var(--relleno); }
-[data-testid="stSidebarContent"] {
-  height: calc(100% - 1rem);
-  margin: .5rem;
-  width: calc(100% - 1rem);
-  border: .5px solid var(--vidrio-borde);
-  border-radius: 22px;
-  background: var(--vidrio-panel);
-  -webkit-backdrop-filter: var(--vidrio-filtro);
-  backdrop-filter: var(--vidrio-filtro);
-  box-shadow: var(--vidrio-sombra);
+/* ---------- Mesa de trabajo de Investigar: material a la izquierda, borrador a la derecha ---------- */
+@media (max-width: 960px) {
+  .st-key-mesa > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { row-gap: 1rem; }
+  .st-key-mesa > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 100%; }
+}
+/* Junto al borrador, una síntesis larga se consulta en su propio recuadro y no aleja lo demás */
+@media (min-width: 961px) {
+  .st-key-mesa .st-key-lectura_sintesis { max-height: 60vh; overflow-y: auto; }
 }
 
-/* ---------- Botones ---------- */
+/* ---------- Botones: sepia lleno el principal, contorno los demás ---------- */
 [data-testid^="stBaseButton-primary"],
-[data-testid^="stBaseButton-secondary"] {
-  min-height: 44px;
-  padding: 0 1.25rem;
-  border: 0;
-  transition: transform .15s ease-out, opacity .15s ease-out, background .15s ease-out;
+[data-testid^="stBaseButton-secondary"],
+.st-key-ajustes button {
+  min-height: 40px;
+  padding: .5rem 1rem;
+  box-shadow: none;
+  transition: background .15s ease, border-color .15s ease, scale .16s var(--ease-out);
 }
-[data-testid^="stBaseButton-primary"] p,
-[data-testid^="stBaseButton-secondary"] p { font-weight: 600; }
-[data-testid^="stBaseButton-secondary"] { background: var(--relleno); color: var(--acento-texto); }
-[data-testid^="stBaseButton-secondary"]:hover { background: var(--relleno-2); color: var(--acento-texto); }
-[data-testid^="stBaseButton-"]:active { transform: scale(.97); opacity: .85; }
+[data-testid^="stBaseButton-"] p { font-size: .875rem; font-weight: 400; }
+[data-testid^="stBaseButton-primary"] { border: 1px solid var(--sepia); background: var(--sepia); color: var(--papel); }
+[data-testid^="stBaseButton-primary"]:hover { border-color: var(--sepia-2); background: var(--sepia-2); color: var(--papel); }
+[data-testid^="stBaseButton-secondary"], .st-key-ajustes button {
+  border: 1px solid var(--borde);
+  background: transparent;
+  color: var(--tinta);
+}
+[data-testid^="stBaseButton-secondary"]:not(:disabled):hover, .st-key-ajustes button:hover {
+  border-color: var(--tinta);
+  background: transparent;
+  color: var(--tinta);
+}
 .stApp :is(button, a, summary, [role="tab"]):focus-visible {
-  outline: 3px solid var(--acento);
+  outline: 2px solid var(--violeta);
   outline-offset: 2px;
 }
 
-/* ---------- Celdas: desplegables, tarjetas y formularios ---------- */
+/* ---------- Celdas: hojas de papel con línea fina, sin sombra ---------- */
 [data-testid="stExpander"] details,
 [data-testid="stForm"],
 [class*="st-key-lectura_"] {
-  background: var(--celda);
-  border-color: var(--separador);
+  background: var(--papel);
+  border-color: var(--regla);
 }
-[data-testid="stExpander"] summary { min-height: 44px; }
+[data-testid="stForm"] { padding: 1.5rem; }
+[data-testid="stExpander"] summary { min-height: 44px; padding-block: .6rem; }
+.stApp [data-testid="stExpander"] details > summary:is(*, :hover, :active) { background: none; }
+[data-testid="stExpander"] details:hover { border-color: var(--borde); }
 
-/* Fichas: una sola lista agrupada, con separadores entre filas */
-.st-key-fichas {
-  background: var(--celda);
-  border: 1px solid var(--separador);
-  border-radius: 14px;
+/* Fichas e historial: una sola lista agrupada, con líneas entre filas */
+:is(.st-key-fichas, .st-key-historial) {
+  border: 1px solid var(--regla);
+  border-radius: 10px;
   overflow: hidden;
 }
-.st-key-fichas [data-testid="stExpander"] details { border: 0; border-radius: 0; background: none; }
-.st-key-fichas > * + * { border-top: 1px solid var(--separador); }
-.st-key-fichas summary:focus-visible { outline-offset: -3px; }
-.st-key-fichas [data-testid^="stBaseLinkButton-"] { color: var(--acento-texto); }
-[class*="st-key-del_"] button, [class*="st-key-del_"] button:hover { color: var(--rojo-texto); }
+:is(.st-key-fichas, .st-key-historial) [data-testid="stExpander"] details { border: 0; border-radius: 0; background: none; }
+:is(.st-key-fichas, .st-key-historial) > * + * { border-top: 1px solid var(--regla); }
+:is(.st-key-fichas, .st-key-historial) summary:focus-visible { outline-offset: -3px; }
+:is(.st-key-fichas, .st-key-historial) summary strong { font-weight: 500; }
+[class*="st-key-del_"] button, [class*="st-key-del_"] button:hover { color: var(--granate); }
 
-/* ---------- Lectura y escritura: serif, renglón cómodo ---------- */
-[class*="st-key-lectura_"] { padding: 1.5rem clamp(1rem, 4vw, 2rem); }
-:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"],
-[class*="st-key-borr_"] textarea {
-  font-family: var(--lectura);
-  font-size: 1.0625rem;
-  line-height: 1.65;
+/* ---------- Panel violeta: la única superficie oscura de cada pantalla ---------- */
+[class*="st-key-panel_"] {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 0;
+  border-radius: 10px;
+  background: var(--violeta);
 }
-:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] {
-  max-width: 44rem;
+[class*="st-key-panel_"] :is(h3, p, label, [data-testid="stCaptionContainer"], [data-testid="stMetricValue"], [data-testid="stMetricLabel"]) {
+  color: var(--papel);
+}
+[class*="st-key-panel_"] [data-testid="stHeading"] h3 { padding-top: 0; font-size: 2rem; }
+[class*="st-key-panel_"] [data-testid="stMetricValue"] { font-size: 2.625rem; line-height: 1.1; }
+[class*="st-key-panel_"] [data-testid="stProgressBarTrack"] { background: rgba(255, 253, 248, .25); }
+[class*="st-key-panel_"] [data-testid="stProgressBarTrack"] > * { background: var(--papel); }
+.st-key-panel_inicio { position: relative; }
+.st-key-panel_inicio::after {
+  content: "";
+  position: absolute;
+  inset: 0 clamp(1.5rem, 5vw, 3.5rem) 0 auto;
+  width: 110px;
+  background: var(--avion) center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* ---------- Lectura y escritura ---------- */
+[class*="st-key-lectura_"] { padding: 1.5rem; }
+:is([class*="st-key-lectura_"], [class*="st-key-texto_"]) [data-testid="stMarkdownContainer"] {
+  max-width: 40rem;            /* unas 70 letras por línea */
   margin-bottom: 0;            /* sin esto la última línea queda pegada al borde */
+  font-size: 1rem;
+  line-height: 1.6;
 }
-:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] :is(p, li) {
+:is([class*="st-key-lectura_"], [class*="st-key-texto_"]) [data-testid="stMarkdownContainer"] :is(p, li) {
   font-size: inherit;
   line-height: inherit;
 }
-:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] > :last-child { margin-bottom: 0; }
+:is([class*="st-key-lectura_"], [class*="st-key-texto_"]) [data-testid="stMarkdownContainer"] > :last-child { margin-bottom: 0; }
 /* Los subtítulos que escriba Claude no deben competir con los de la página */
-:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] :is(h1, h2, h3, h4) {
-  font-family: inherit;
-  font-size: 1.2rem;
+:is([class*="st-key-lectura_"], [class*="st-key-texto_"]) [data-testid="stMarkdownContainer"] :is(h1, h2, h3, h4) {
+  font-size: 1.25rem;
   padding: 1rem 0 .25rem;
 }
-[class*="st-key-borr_"] textarea { padding: 1.25rem clamp(1rem, 4vw, 1.75rem); }
+/* El borrador se escribe sobre papel rayado: cada renglón mide 28px, igual que las líneas */
+[class*="st-key-borr_"] textarea {
+  padding: 1.25rem clamp(1rem, 3vw, 1.5rem);
+  font-size: 1rem;
+  line-height: 28px;
+  background: repeating-linear-gradient(transparent 0 27px, var(--regla) 27px 28px) 0 calc(1.25rem - 2px) local;
+}
 
 /* ---------- Entrada ---------- */
-.st-key-login { max-width: 380px; margin: 12vh auto 0; }
+.st-key-login { max-width: 400px; margin: 9vh auto 0; }
+.st-key-login::before {
+  content: "";
+  flex: none;
+  width: 100%;
+  height: 150px;
+  background: var(--cuaderno) center / contain no-repeat;
+}
+.st-key-login :is(h1, [data-testid="stCaptionContainer"] p) { text-align: center; }
+.st-key-login [data-testid="stHeading"] h1 { font-size: clamp(2.25rem, 9vw, 3rem); padding-bottom: 0; }
 
 /* ---------- Pantallas angostas y táctiles ---------- */
 @media (max-width: 640px), (pointer: coarse) {
-  .stApp [role="tablist"] [data-testid="stTab"][role="tab"] { min-height: 44px; }
+  [data-testid^="stBaseButton-primary"],
+  [data-testid^="stBaseButton-secondary"],
+  .st-key-ajustes button { min-height: 44px; }
 }
 @media (max-width: 640px) {
-  [data-testid="stMainBlockContainer"] { padding-top: 4rem; }
+  [data-testid="stMainBlockContainer"] { padding-top: 1.5rem; }
+  .st-key-cabecera [data-testid="stHeading"] h1 { font-size: 2.125rem; }
+  .st-key-conteos [data-testid="stColumn"] { min-width: calc(50% - 1rem); }   /* dos por fila */
+  .st-key-panel_inicio::after { display: none; }
   /* Las cinco pestañas a la vista, sin desplazar: letra menor y nombres en dos líneas */
-  [role="tablist"]:not([data-testid="stTabPanel"] *) { width: 100%; border-radius: 26px; }
+  [role="tablist"]:not([data-testid="stTabPanel"] *) { width: 100%; gap: .5rem; }
   [role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"] {
     flex: 1 1 auto;
     justify-content: center;
     min-width: min-content;
-    padding: 0 .3rem;
-    border-radius: 22px;
   }
   [role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"] p {
-    font-size: .75rem;
+    font-size: .8125rem;
     line-height: 1.2;
     text-align: center;
     white-space: normal;
@@ -233,25 +275,36 @@
   }
 }
 
+/* ---------- Animaciones: pocas y cortas ----------
+ * Solo opacity, translate, rotate y scale (propiedades sueltas: Streamlit ya usa transform en los menús).
+ * Streamlit oculta las pestañas con display:none y toda animación se repite al volver a mostrarlas. Por eso
+ * las fichas y el resultado los anima animar_entrada() de app.py, solo en la recarga que los crea.
+ * Los desplegables y los avisos flotantes ya traen la animación de Streamlit.
+ */
+@keyframes entrar { from { opacity: 0; translate: var(--desde, 0 6px); rotate: var(--giro, 0deg); } }
+@keyframes aparecer { from { opacity: 0; } }
+
+/* El botón cede al pulsarlo */
+.stApp :is([data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-secondary"], .st-key-ajustes button):not(:disabled):active { scale: .98; }
+
+/* El menú de voz y modelo baja desde su botón */
+[data-testid="stPopoverBody"] { --desde: 0 -6px; animation: entrar .18s var(--ease-out); }
+
+/* Avisos que responden a una acción; los informativos están siempre y no se mueven */
+[data-testid="stAlert"]:not(:has([data-testid="stAlertContentInfo"])) { animation: aparecer .2s var(--ease-out); }
+
+/* Bienvenida: el avión llega planeando y el cuaderno se posa. Son pantallas que se ven poco */
+.st-key-panel_inicio::after { --desde: -32px 14px; --giro: -8deg; animation: entrar .7s var(--ease-out) backwards; }
+.st-key-login::before { --desde: 0 10px; --giro: -2deg; animation: entrar .6s var(--ease-out); }
+
 /* ---------- Ajustes de accesibilidad del sistema ---------- */
 @media (prefers-reduced-motion: reduce) {
+  /* Sin desplazamientos: lo nuevo solo aparece */
+  :root { --entrada: aparecer .25s var(--ease-out) backwards; }
+  [data-testid="stPopoverBody"], .st-key-panel_inicio::after, .st-key-login::before { animation-name: aparecer; }
+  .stApp button:active { scale: none !important; }
   .stApp *, .stApp *::before, .stApp *::after { transition-duration: .01ms !important; }
-  [data-testid^="stBaseButton-"]:active { transform: none; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .stApp {
-    --vidrio: light-dark(#fff, #2c2c2e);
-    --vidrio-panel: light-dark(#fff, #1c1c1e);
-    --vidrio-filtro: none;
-  }
-  [data-testid="stHeader"]::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .stApp {
-    --texto-2: light-dark(rgba(60, 60, 67, .9), rgba(235, 235, 245, .85));
-    --separador: light-dark(rgba(60, 60, 67, .7), rgba(235, 235, 245, .5));
-    --vidrio: light-dark(rgba(255, 255, 255, .95), rgba(28, 28, 30, .95));
-    --vidrio-panel: var(--vidrio);
-    --vidrio-borde: var(--separador);
-  }
+  .stApp { --texto-2: #474747; --regla: #8c8c8c; --borde: #474747; }
 }
