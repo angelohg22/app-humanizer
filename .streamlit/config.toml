@@ -1,0 +1,40 @@
+# Tema de la app: papel cálido, tinta oscura y azul de tinta como único acento.
+# Se eligió azul porque el rojo y el verde ya significan "quitado" y "agregado" en la
+# vista de cambios. Requiere Streamlit 1.51+ (secciones theme.light y theme.dark).
+# La serif de los textos largos (síntesis y fichas) va en el CSS propio (tarea 1.2).
+
+[theme]
+font = "sans-serif"
+headingFont = "serif"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+baseRadius = "0.375rem"
+buttonRadius = "0.375rem"
+linkUnderline = true
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#24557A"
+backgroundColor = "#FCFAF6"
+secondaryBackgroundColor = "#F3EEE4"
+textColor = "#26221C"
+linkColor = "#24557A"
+borderColor = "#D8D0C0"
+# Gráfico de costos: un color por tipo de uso, distinguibles también con daltonismo.
+chartCategoricalColors = ["#1F6FA8", "#B97A14", "#078A78", "#C0512F", "#8A5FB0"]
+
+[theme.light.sidebar]
+backgroundColor = "#F3EEE4"
+secondaryBackgroundColor = "#FCFAF6"
+
+[theme.dark]
+primaryColor = "#4A84B0"
+backgroundColor = "#1B1916"
+secondaryBackgroundColor = "#292621"
+textColor = "#ECE6DA"
+linkColor = "#94C1E2"
+borderColor = "#48433A"
+chartCategoricalColors = ["#4A96CE", "#BF8420", "#1FA08E", "#D0694A", "#A87BCB"]
+
+[theme.dark.sidebar]
+backgroundColor = "#24211D"
+secondaryBackgroundColor = "#332F29"
