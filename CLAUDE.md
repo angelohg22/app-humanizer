@@ -39,7 +39,7 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
 | `tests/demo_local.py` | Demo en localhost sin claves: carga el `app.py` real con Supabase (en memoria) y Claude simulados; la lectura de links es real |
 | `.streamlit/secrets.toml.example` | Claves necesarias: `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `APP_PASSWORD`, `LIMITE_MENSUAL_USD` |
 | `.streamlit/config.toml` | Tema claro y oscuro al estilo Apple (requiere Streamlit 1.51+). El acento es azul porque rojo y verde ya significan quitado/agregado en la vista de cambios |
-| `estilos.css` | Lo que el tema no cubre: pestañas y panel lateral de vidrio, botones, lista de fichas, tipografía de lectura, accesibilidad. Se inyecta con `st.html`. Probado con Streamlit 1.69 |
+| `estilos.css` | Lo que el tema no cubre: pestañas y panel lateral de vidrio, botones, lista de fichas, tipografía de lectura, accesibilidad. La serif se activa con `st.container(key="lectura_…")` (tarjeta con borde) o `key="serif_…"` (texto dentro de otra celda). Se inyecta con `st.html`. Probado con Streamlit 1.69 |
 | `README.md` | Guía de puesta en marcha para humanos |
 
 ## Cómo funciona
@@ -108,7 +108,7 @@ Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso
 Dirección visual (decidida por Angelo en dic. 2026): **estilo Apple**, siguiendo la skill [dickwu/apple-design-skill](https://github.com/dickwu/apple-design-skill). Reemplaza a la anterior de papel cálido y títulos en serif. Reglas:
 
 - Fondo agrupado gris con celdas blancas (negro y `#1c1c1e` en oscuro); azul de sistema como único acento.
-- Letra del sistema en la interfaz; serif solo para leer y escribir textos largos (síntesis, borrador, pulido).
+- Letra del sistema en la interfaz; serif solo para leer y escribir textos largos (fichas, síntesis, borrador, pulido, historial).
 - Liquid Glass (aproximado con `backdrop-filter` en `estilos.css`) solo en lo que flota: la cápsula de pestañas principales, que queda fija al bajar, y el panel lateral. Nunca en fichas, textos ni formularios, ni vidrio sobre vidrio. Con «reducir transparencia» del sistema pasa a sólido.
 - Pocos botones destacados: en Investigar lo es «Pulir mi borrador», y «Resumir links» mientras no haya fichas.
 - Contraste de texto de 4.5:1 o más en ambos temas; nada se comunica solo con color. Debe verse bien en un celular.

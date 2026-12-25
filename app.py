@@ -26,6 +26,7 @@ import prompts
 
 st.set_page_config(page_title="Mi voz académica", page_icon="✍️", layout="wide")
 st.html(Path(__file__).with_name("estilos.css"))      # un .css se inyecta como <style>, sin ocupar espacio
+# Tipografía de lectura: key="lectura_…" en tarjetas con borde, key="serif_…" en textos ya dentro de una celda.
 
 # ---------------------------------------------------------------- configuración
 MODELOS = {
@@ -348,7 +349,8 @@ with t_inv:
         lista_fichas = st.container(key="fichas", gap=None) if fichas else None
         for f in fichas:
             with lista_fichas.expander(f"**{f['autor'] or 'Sin autor'} ({f['anio']})** · {f['titulo'] or f['url']}"):
-                st.markdown(f["resumen"])
+                with st.container(key=f"serif_ficha_{f['id']}"):
+                    st.markdown(f["resumen"])
                 st.caption(f["referencia"])
                 with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
                     if f["url"].startswith("http"):
@@ -496,7 +498,7 @@ with t_rew:
         if st.session_state.get("ultimo"):
             bloque_copiar(st.session_state.ultimo)
             if st.session_state.get("ultimo_original"):
-                with st.expander("Ver cambios"):
+                with st.expander("Ver cambios"), st.container(key="serif_cambios_reescrito"):
                     st.markdown(diff_html(st.session_state.ultimo_original, st.session_state.ultimo),
                                 unsafe_allow_html=True)
 
@@ -556,11 +558,11 @@ with t_hist:
              .in_("tipo_uso", ["reescritura", "sintesis", "pulido"]).order("creado", desc=True).limit(30).execute().data)
     if not filas:
         st.info("Todavía no hay síntesis, borradores pulidos ni reescrituras.")
-    for f in filas:
+    for n, f in enumerate(filas):
         fecha = pd.to_datetime(f["creado"]).tz_convert("America/Lima").strftime("%d/%m/%Y %H:%M")
         etiqueta = {"sintesis": "Síntesis", "pulido": "Borrador pulido"}.get(f["tipo_uso"], "Reescritura")
         with st.expander(f"{fecha} · {etiqueta} · {f['tipo_trabajo'] or ''} · {f['texto_original'][:60]}…"):
-            a, b = st.columns(2)
+            a, b = st.container(key=f"serif_historial_{n}").columns(2)
             a.markdown("**Consigna**" if f["tipo_uso"] == "sintesis" else "**Original**")
             a.write(f["texto_original"])
             b.markdown("**Resultado**")

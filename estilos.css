@@ -55,6 +55,8 @@
 }
 [data-testid="stHeading"] h1 { letter-spacing: -.02em; }
 [data-testid="stHeading"] h2, [data-testid="stHeading"] h3 { letter-spacing: -.015em; }
+/* Cada paso de Investigar respira más que los elementos dentro de él */
+[data-testid="stMain"] [data-testid="stHeading"] h3 { padding-top: 1.75rem; }
 [data-testid="stCaptionContainer"] { color: var(--texto-2); opacity: 1; }
 /* Estado de cada paso, junto al título (Streamlit fija sus colores en línea) */
 .stApp [data-testid="stHeading"] .stMarkdownBadge {
@@ -180,13 +182,27 @@
 
 /* ---------- Lectura y escritura: serif, renglón cómodo ---------- */
 [class*="st-key-lectura_"] { padding: 1.5rem clamp(1rem, 4vw, 2rem); }
-[class*="st-key-lectura_"] [data-testid="stMarkdownContainer"],
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"],
 [class*="st-key-borr_"] textarea {
   font-family: var(--lectura);
   font-size: 1.0625rem;
   line-height: 1.65;
 }
-[class*="st-key-lectura_"] [data-testid="stMarkdownContainer"] { max-width: 44rem; }
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] {
+  max-width: 44rem;
+  margin-bottom: 0;            /* sin esto la última línea queda pegada al borde */
+}
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] :is(p, li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] > :last-child { margin-bottom: 0; }
+/* Los subtítulos que escriba Claude no deben competir con los de la página */
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] :is(h1, h2, h3, h4) {
+  font-family: inherit;
+  font-size: 1.2rem;
+  padding: 1rem 0 .25rem;
+}
 [class*="st-key-borr_"] textarea { padding: 1.25rem clamp(1rem, 4vw, 1.75rem); }
 
 /* ---------- Entrada ---------- */
