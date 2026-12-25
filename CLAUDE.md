@@ -38,23 +38,25 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
 | `tests/smoke_test.py` | Prueba de humo con Supabase y Claude simulados |
 | `tests/demo_local.py` | Demo en localhost sin claves: carga el `app.py` real con Supabase (en memoria) y Claude simulados; la lectura de links es real |
 | `.streamlit/secrets.toml.example` | Claves necesarias: `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `APP_PASSWORD`, `LIMITE_MENSUAL_USD` |
-| `.streamlit/config.toml` | Tema claro y oscuro al estilo Apple (requiere Streamlit 1.51+). El acento es azul porque rojo y verde ya significan quitado/agregado en la vista de cambios |
-| `estilos.css` | Lo que el tema no cubre: pestañas y panel lateral de vidrio, botones, lista de fichas, tipografía de lectura, accesibilidad. La serif se activa con `st.container(key="lectura_…")` (tarjeta con borde) o `key="serif_…"` (texto dentro de otra celda). Se inyecta con `st.html`. Probado con Streamlit 1.69 |
+| `.streamlit/config.toml` | Tema único, solo claro, al estilo Opennote, y `toolbarMode = "minimal"` (sin menú ni botón «Deploy»). No agregar `[theme.light]` ni `[theme.dark]`: con más de un tema, Streamlit vuelve a mostrar el selector. La app requiere Streamlit 1.69+ |
+| `estilos.css` | Lo que el tema no cubre: pestañas de texto con subrayado, botones, listas de fichas e historial, columnas de Investigar, papel rayado del borrador, panel violeta, dibujos (SVG como fondo), animaciones y accesibilidad. Claves: `lectura_…` (texto largo en tarjeta con borde), `texto_…` (texto largo dentro de otra celda) y `panel_…` (panel violeta). Se inyecta con `st.html`, que descarta la hoja si contiene `<`: los SVG van codificados con `%3C`. Probado con Streamlit 1.69 |
+| `OpenNote Style/` | Guía de estilo de referencia (`DESIGN.md` y tokens), bajada de styles.refero.design. La app no la carga |
 | `README.md` | Guía de puesta en marcha para humanos |
 
 ## Cómo funciona
 
 1. Login con `APP_PASSWORD` (comparación con `hmac.compare_digest`).
-2. **Investigar** (pestaña principal):
+   - No hay barra lateral: la tarjeta de voz y el modelo se eligen en el menú de la cabecera (`st.popover`, claves `sel_voz` y `sel_modelo`), cuyo botón muestra lo que está en uso. El gasto del mes está en Uso y costos.
+2. **Investigar** (pestaña principal). Es una mesa de trabajo de dos columnas: fuentes y síntesis a la izquierda, su borrador a la derecha; en pantallas de hasta 960 px se apilan en orden 1, 2, 3. Los formularios de links y de síntesis se pliegan cuando ya hay fichas:
    - Crear investigación (título único + consigna). Tras crearla se selecciona con `st.session_state.ir_a_inv` → `sel_inv` antes de dibujar el selectbox.
    - Links (uno por línea, se ignoran duplicados y los ya resumidos) → `fuentes.extraer` → `resumir_fuente()` → `llamar_json()` con `SISTEMA_RESUMEN` → fila en `fuentes`. Fallback: formulario para pegar texto a mano. Los avisos sobreviven al `st.rerun()` vía `st.session_state.avisos`.
    - Síntesis (opcional): `mensaje_sintesis()` con consigna, tarjeta activa, tipo, extensión, énfasis y todas las fichas → streaming → se guarda en `investigaciones.sintesis` y en `usos`.
    - Tu borrador: texto de la autora + modo (corregir / pulir / desarrollar notas) + fichas (solo para revisar citas) → `mensaje_pulido()` → streaming → se separan texto y observaciones → se guardan y se hace `st.rerun()`. El resultado se muestra en pestañas: texto pulido, ver cambios (`diff_html()`, difflib a nivel de palabra, contenido escapado con `html.escape`) y para revisar.
-3. **Tarjeta de voz**: la autora pega 2–5 textos propios → Claude genera la tarjeta con secciones fijas (`SISTEMA_TARJETA`) → editable → se guarda en `perfiles`. Puede haber varias; se elige en la sidebar.
+3. **Tarjeta de voz**: la autora pega 2–5 textos propios → Claude genera la tarjeta con secciones fijas (`SISTEMA_TARJETA`) → editable → se guarda en `perfiles`. Puede haber varias; se elige en el menú de ajustes, arriba a la derecha.
 4. **Reescribir**: borrador + nivel (ligero/medio/profundo) + tipo de trabajo → `SISTEMA_REESCRITURA` + tarjeta → streaming con `st.write_stream`. Cada llamada se registra en `usos` con tokens y costo.
 5. **Tope mensual**: `presupuesto_ok()` suma `usos.costo_usd` del mes y bloquea las llamadas al llegar a `LIMITE_MENSUAL_USD`.
 6. **Límites por llamada**: el dict `LIMITES` de `app.py` fija `max_tokens` y esfuerzo (`output_config.effort`) por tipo de uso. El razonamiento de los modelos 5.5 cuenta dentro de `max_tokens`: no ajustar el tope solo al largo del texto final. Si una respuesta se corta, se avisa; si llega vacía, se registra el uso pero no se pisa lo guardado.
-7. **Historial** (últimas 30 síntesis, borradores pulidos y reescrituras) y **Uso y costos** (métricas y gráfico por mes, hora de Lima).
+7. **Historial** (últimas 30 síntesis, borradores pulidos y reescrituras) y **Uso y costos** (gasto del mes frente al límite, conteos y gráfico por mes, hora de Lima).
 
 ## Reglas que no se rompen
 
@@ -87,7 +89,7 @@ Pruebas sin gastar tokens: `python tests/smoke_test.py`. Usa `streamlit.testing.
 - [x] Probada con APIs simuladas (login, crear investigación, resumir, síntesis, pulir borrador, vista de cambios, quitar fuente, reescritura, costos).
 - [ ] Puesta en marcha real (ver **Paso 0** de la hoja de ruta).
 
-Tamaño actual: `app.py` ~540 líneas.
+Tamaño actual: `app.py` ~670 líneas.
 
 ## Hoja de ruta
 
@@ -105,15 +107,20 @@ Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso
 
 ### Nivel 1 — Diseño pulido en Streamlit (meta: una tarde)
 
-Dirección visual (decidida por Angelo en dic. 2026): **estilo Apple**, siguiendo la skill [dickwu/apple-design-skill](https://github.com/dickwu/apple-design-skill). Reemplaza a la anterior de papel cálido y títulos en serif. Reglas:
+Dirección visual (decidida por Angelo el 25 de diciembre de 2026): **estilo Opennote**, un cuaderno de papel marfil, según `OpenNote Style/DESIGN.md`. Reemplaza al estilo Apple anterior. **Solo modo claro**: ella no usa el oscuro. Reglas:
 
-- Fondo agrupado gris con celdas blancas (negro y `#1c1c1e` en oscuro); azul de sistema como único acento.
-- Letra del sistema en la interfaz; serif solo para leer y escribir textos largos (fichas, síntesis, borrador, pulido, historial).
-- Liquid Glass (aproximado con `backdrop-filter` en `estilos.css`) solo en lo que flota: la cápsula de pestañas principales, que queda fija al bajar, y el panel lateral. Nunca en fichas, textos ni formularios, ni vidrio sobre vidrio. Con «reducir transparencia» del sistema pasa a sólido.
-- Pocos botones destacados: en Investigar lo es «Pulir mi borrador», y «Resumir links» mientras no haya fichas.
-- Contraste de texto de 4.5:1 o más en ambos temas; nada se comunica solo con color. Debe verse bien en un celular.
+- Fondo y celdas marfil `#fffdf8`, nunca blanco puro. Se separa con líneas de 1px (`#e5e5e5`; controles `#d1d1d1`), sin sombras. Radio único de 10px.
+- Títulos en serif (Iowan Old Style en equipos Apple, Source Serif en los demás), peso 400, nunca en negrita. Todo lo demás en letra sans, también los textos largos.
+- Sepia `#512906` es el único color de botón lleno, y hay un solo botón lleno por pantalla: en Investigar lo es «Pulir mi borrador», y «Resumir links» mientras no haya fichas ni borrador guardado. En Tarjeta de voz, «Generar» si aún no hay tarjeta y «Guardar» si ya la hay. Los demás botones llevan solo contorno.
+- Un solo panel violeta `#242d64` por pantalla: el gasto en Uso y costos, y la bienvenida cuando no hay investigaciones.
+- Amarillo `#ffc934` solo detrás de dibujos. Avisos con tintes claros de las tintas. En la vista de cambios, granate tachado es lo quitado y verde subrayado lo agregado.
+- El borrador de Investigar se escribe sobre papel rayado. Dibujos de línea en la entrada, en la bienvenida y al margen en pantallas de 1480 px o más.
+- Dos desvíos de la guía a propósito: el gris de texto es `#6b6b6b` (el `#8c8c8c` original da 3.3:1) y el gráfico usa versiones más claras de las tintas, porque las originales no se distinguen entre sí.
+- Contraste de texto de 4.5:1 o más; nada se comunica solo con color. Debe verse bien en un celular.
+- Animaciones sutiles, solo con CSS y de 0.25 s o menos (los dos dibujos de bienvenida, hasta 0.7 s): el botón cede al pulsarlo, el menú de voz baja desde su botón, y entran con suavidad las fichas nuevas, el resultado recién pulido y los avisos. No se animan pestañas, texto en streaming, borrador ni gráficos. Con «movimiento reducido» en el sistema, lo nuevo solo aparece, sin moverse.
+- Para animar algo recién creado, usar `animar_entrada(claves)` de `app.py`. No cambiar la `key` del bloque para eso: Streamlit lo rehace y se pierden la pestaña o la ficha abiertas. Tampoco poner una animación fija en contenido de una pestaña: se repetiría cada vez que ella vuelve.
 
-- [x] **1.1 Tema:** `.streamlit/config.toml` con temas claro y oscuro, letra del sistema, radios de borde y colores del gráfico.
+- [x] **1.1 Tema:** `.streamlit/config.toml` con el tema claro, letras, radios de borde y colores del gráfico.
 - [x] **1.2 CSS propio:** un archivo `estilos.css` inyectado con `st.html(ruta)`, limitado a lo que el tema no cubre: tarjetas, tipografía de lectura, espaciados. Usar selectores estables (`data-testid` y las clases `st-key-…` de los `key=`) y evitar clases internas generadas por Streamlit, que cambian entre versiones.
 - [x] **1.3 Fichas** (como lista agrupada desplegable): autor (año) y título bien jerarquizados, resumen legible, referencia APA en letra más pequeña, acciones (abrir fuente, quitar) discretas.
 - [x] **1.4 Pasos visibles en Investigar:** "1. Fuentes", "2. Síntesis (opcional)" y "3. Tu borrador", con un indicador de estado (cuántas fichas hay, si hay síntesis, si el borrador ya está pulido). El paso 3 es el protagonista.
@@ -165,4 +172,4 @@ Revisa la app en ancho de celular (tarea 2.5) y ajusta lo que se rompa.
 Probé el modo "Pulir" y cambia demasiado mi texto: ajusta MODOS_PULIDO en prompts.py para que sea más conservador.
 ```
 
-Para pedir cambios de diseño, describir qué no gusta ("las fichas se ven apretadas", "el acento se pierde en modo oscuro") funciona mejor que "que se vea mejor".
+Para pedir cambios de diseño, describir qué no gusta ("las fichas se ven apretadas", "el gris de las notas casi no se lee") funciona mejor que "que se vea mejor".

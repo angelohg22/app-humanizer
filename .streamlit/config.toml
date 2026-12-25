@@ -1,44 +1,46 @@
-# Tema de la app, al estilo de las plataformas de Apple: fondo agrupado gris, celdas
-# blancas y azul de sistema como único acento. Los valores salen de la tabla de tokens de
-# github.com/dickwu/apple-design-skill; los de texto y botones cumplen contraste 4.5:1.
-# El rojo y el verde quedan reservados para "quitado" y "agregado" en la vista de cambios.
-# Requiere Streamlit 1.51+ (secciones theme.light y theme.dark).
-# Lo que el tema no cubre (pestañas, listas, tipografía de lectura) está en estilos.css.
+# Tema de la app, basado en Opennote (carpeta «OpenNote Style/», de styles.refero.design):
+# papel marfil, tinta carbón, títulos en serif sin negrita y sepia como único color de botón.
+# Solo hay modo claro. Al definir un único [theme], sin theme.light ni theme.dark, Streamlit no
+# ofrece selector de tema ni sigue el modo oscuro del sistema.
+# Lo que el tema no cubre (pestañas, listas, papel rayado, dibujos) está en estilos.css.
+
+[client]
+toolbarMode = "minimal"          # sin menú ni botón «Deploy»
 
 [theme]
-# Letra del sistema de cada dispositivo: San Francisco en Apple, Segoe en Windows, Roboto en Android.
-font = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-headingFont = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-headingFontSizes = ["2.125rem", "1.75rem", "1.375rem", "1.25rem", "1.0625rem", "1rem"]
-headingFontWeights = [700, 700, 700, 600, 600, 600]
-baseRadius = "0.875rem"
-buttonRadius = "0.875rem"
-linkUnderline = false
+base = "light"
+primaryColor = "#512906"
+backgroundColor = "#FFFDF8"
+secondaryBackgroundColor = "#FFFDF8"
+textColor = "#0A0A0A"
+linkColor = "#512906"
+linkUnderline = true
+borderColor = "#D1D1D1"
 showWidgetBorder = true
+baseRadius = "10px"
+buttonRadius = "10px"
 
-[theme.light]
-primaryColor = "#0071EC"
-backgroundColor = "#F2F2F7"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#000000"
-linkColor = "#0062CE"
-borderColor = "#D1D1D6"
-# Gráfico de costos: un color por tipo de uso, distinguibles también con daltonismo.
-chartCategoricalColors = ["#1F6FA8", "#B97A14", "#078A78", "#C0512F", "#8A5FB0"]
+# Opennote usa IowanOld y SuisseIntl, que son de pago. Iowan Old Style viene en iPhone, iPad y Mac;
+# en los demás equipos entra Source Serif, incluida en Streamlit.
+headingFont = "'Iowan Old Style', 'Source Serif', Georgia, serif"
+headingFontSizes = ["2.625rem", "2rem", "1.75rem", "1.25rem", "1.125rem", "1rem"]
+headingFontWeights = [400, 400, 400, 400, 400, 400]
+font = "Inter, 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif"
+metricValueFontSize = "2rem"
+metricValueFontWeight = 400
 
-[theme.light.sidebar]
-backgroundColor = "#E9E9EE"
-secondaryBackgroundColor = "#FFFFFF"
+# Avisos y etiquetas: las tintas de Opennote sobre un tinte muy claro de cada una.
+blueTextColor = "#242D64"
+blueBackgroundColor = "#EFF0F5"
+greenTextColor = "#0C3B1A"
+greenBackgroundColor = "#EAF1EB"
+yellowTextColor = "#512906"
+yellowBackgroundColor = "#FFF3CF"
+redTextColor = "#5E0831"
+redBackgroundColor = "#F7EAF0"
+grayTextColor = "#474747"
+grayBackgroundColor = "#F3F2EE"
 
-[theme.dark]
-primaryColor = "#0974DF"
-backgroundColor = "#000000"
-secondaryBackgroundColor = "#1C1C1E"
-textColor = "#FFFFFF"
-linkColor = "#3F9EFF"
-borderColor = "#38383A"
-chartCategoricalColors = ["#4A96CE", "#BF8420", "#1FA08E", "#D0694A", "#A87BCB"]
-
-[theme.dark.sidebar]
-backgroundColor = "#1C1C1E"
-secondaryBackgroundColor = "#2C2C2E"
+# Gráfico de costos: versiones más claras de las mismas tintas. Las originales son casi negras y no
+# se distinguen entre sí; estas pasan la prueba de separación entre todos los pares, también con daltonismo.
+chartCategoricalColors = ["#3F4FAE", "#E0A100", "#3F9A5A", "#A8326B", "#85480F"]
