@@ -14,6 +14,7 @@ import html
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import anthropic
 import pandas as pd
@@ -24,6 +25,8 @@ import fuentes
 import prompts
 
 st.set_page_config(page_title="Mi voz académica", page_icon="✍️", layout="wide")
+st.html(Path(__file__).with_name("estilos.css"))      # un .css se inyecta como <style>, sin ocupar espacio
+# Tipografía de lectura: key="lectura_…" en tarjetas con borde, key="serif_…" en textos ya dentro de una celda.
 
 # ---------------------------------------------------------------- configuración
 MODELOS = {
@@ -53,10 +56,13 @@ LIMITE_MENSUAL = float(st.secrets.get("LIMITE_MENSUAL_USD", 5.0))
 def verificar_contrasena() -> bool:
     if st.session_state.get("ok"):
         return True
-    st.title("✍️ Mi voz académica")
-    with st.form("login"):
+    with st.container(key="login"):
+        st.title("Mi voz académica", anchor=False)
+        st.caption("Tus fuentes y tu borrador, con tu propia voz.")
+        formulario = st.form("login")
+    with formulario:
         clave = st.text_input("Contraseña", type="password")
-        if st.form_submit_button("Entrar"):
+        if st.form_submit_button("Entrar", type="primary", width="stretch"):
             if hmac.compare_digest(clave, st.secrets["APP_PASSWORD"]):
                 st.session_state.ok = True
                 st.rerun()
@@ -210,8 +216,15 @@ def diff_html(antes: str, despues: str) -> str:
         if op in ("delete", "replace") and viejo.strip():
             partes.append(f'<del style="background:rgba(220,60,60,.18);color:inherit">{viejo}</del>')
         if op in ("insert", "replace") and nuevo.strip():
-            partes.append(f'<ins style="background:rgba(40,160,90,.2);color:inherit;text-decoration:none">{nuevo}</ins>')
-    return f'<div style="white-space:pre-wrap;line-height:1.7">{"".join(partes)}</div>'
+            partes.append(f'<ins style="background:rgba(40,160,90,.2);color:inherit;text-decoration:underline">{nuevo}</ins>')
+    # <br> en vez de saltos: una línea en blanco cortaría el bloque HTML dentro de st.markdown
+    cuerpo = "".join(partes).replace("\n", "<br>")
+    return f'<div style="white-space:pre-wrap;line-height:1.7">{cuerpo}</div>'
+
+
+def titulo_paso(titulo: str, estado: str, listo: bool):
+    """Encabezado de un paso de Investigar, con su estado al lado."""
+    st.subheader(f"{titulo} :gray-badge[{'✓ ' if listo else ''}{estado}]", anchor=False)
 
 
 def bloque_copiar(texto: str):
@@ -220,7 +233,7 @@ def bloque_copiar(texto: str):
 
 
 # ---------------------------------------------------------------- interfaz
-st.title("✍️ Mi voz académica")
+st.title("Mi voz académica", anchor=False)
 
 lista = perfiles()
 nombres = [p["nombre"] for p in lista]
@@ -249,7 +262,7 @@ with t_inv:
     titulos = [i["titulo"] for i in invs]
     if "ir_a_inv" in st.session_state:            # tras crear una, seleccionarla
         st.session_state.sel_inv = st.session_state.pop("ir_a_inv")
-    opciones_inv = ["➕ Nueva investigación"] + titulos
+    opciones_inv = ["+ Nueva investigación"] + titulos
     if st.session_state.get("sel_inv") not in opciones_inv:
         st.session_state.sel_inv = titulos[0] if titulos else opciones_inv[0]
     sel_inv = st.selectbox("Investigación", opciones_inv, key="sel_inv")
@@ -281,11 +294,11 @@ with t_inv:
         fichas = fuentes_de(iid)
 
         # Paso 1: fuentes
-        st.subheader("1. Fuentes")
+        titulo_paso("1. Fuentes", {0: "Sin fichas", 1: "1 ficha"}.get(len(fichas), f"{len(fichas)} fichas"), bool(fichas))
         for aviso in st.session_state.pop("avisos", []):
             (st.success if aviso[0] == "ok" else st.warning)(aviso[1])
         links = st.text_area("Links de artículos, informes o PDFs (uno por línea)", key=f"links_{iid}", height=110)
-        if st.button("Resumir links", type="primary"):
+        if st.button("Resumir links", type="secondary" if fichas else "primary"):
             ya = {f["url"] for f in fichas}
             urls = list(dict.fromkeys(u.strip() for u in links.splitlines() if u.strip()))
             pendientes = [u for u in urls if u not in ya]
@@ -333,20 +346,21 @@ with t_inv:
                             st.session_state.avisos = [("aviso", f"No se pudo resumir: {e}")]
                         st.rerun()
 
-        if fichas:
-            st.caption(f"{len(fichas)} fuente(s) resumida(s)")
+        lista_fichas = st.container(key="fichas", gap=None) if fichas else None
         for f in fichas:
-            with st.expander(f"{f['autor'] or 'Sin autor'} ({f['anio']}) · {f['titulo'] or f['url']}"):
-                st.markdown(f["resumen"])
+            with lista_fichas.expander(f"**{f['autor'] or 'Sin autor'} ({f['anio']})** · {f['titulo'] or f['url']}"):
+                with st.container(key=f"serif_ficha_{f['id']}"):
+                    st.markdown(f["resumen"])
                 st.caption(f["referencia"])
-                if f["url"].startswith("http"):
-                    st.markdown(f"[Abrir fuente]({f['url']})")
-                if st.button("Quitar esta fuente", key=f"del_{f['id']}"):
-                    db().table("fuentes").delete().eq("id", f["id"]).execute()
-                    st.rerun()
+                with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+                    if f["url"].startswith("http"):
+                        st.link_button("Abrir fuente", f["url"], type="tertiary")
+                    if st.button("Quitar esta fuente", key=f"del_{f['id']}", type="tertiary"):
+                        db().table("fuentes").delete().eq("id", f["id"]).execute()
+                        st.rerun()
 
         # Paso 2: síntesis (opcional, como referencia)
-        st.subheader("2. Síntesis de las fuentes (opcional)")
+        titulo_paso("2. Síntesis", "Lista" if inv["sintesis"] else "Opcional", bool(inv["sintesis"]))
         st.caption("Úsala como guía para entender el tema. Lo ideal es que el texto final salga de tu borrador (paso 3).")
         if not perfil:
             st.info("Sin tarjeta de voz la síntesis sonará natural, pero no a ti.")
@@ -355,12 +369,12 @@ with t_inv:
         tipo_s = c2.selectbox("Tipo de trabajo", prompts.TIPOS, key="tipo_sintesis")
         enfoque = st.text_input("Énfasis o estructura (opcional)",
                                 placeholder="Ej.: empezar por las causas, comparar enfoques, cerrar con implicancias")
-        if st.button("Sintetizar con mi voz", type="primary", disabled=not fichas):
+        if st.button("Sintetizar con mi voz", disabled=not fichas):
             if presupuesto_ok():
                 uso = {}
                 msg = prompts.mensaje_sintesis(inv["consigna"], tarjeta_activa, tipo_s, palabras, enfoque, fichas)
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_sintesis_nueva"):
                         sintesis = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_SINTESIS, msg, "sintesis", uso))
                     registrar_uso(perfil_id, "sintesis", modelo, uso["in"], uso["out"],
@@ -376,13 +390,14 @@ with t_inv:
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
         elif inv["sintesis"]:
-            with st.container(border=True):
+            with st.container(border=True, key="lectura_sintesis"):
                 st.markdown(inv["sintesis"])
             bloque_copiar(inv["sintesis"])
         st.caption("Revisa que cada cita diga lo que la fuente realmente dice.")
 
         # Paso 3: borrador propio y pulido
-        st.subheader("3. Tu borrador")
+        estado_borrador = "Pulido" if inv.get("pulido") else "En curso" if inv.get("borrador") else "Sin empezar"
+        titulo_paso("3. Tu borrador", estado_borrador, bool(inv.get("pulido")))
         st.caption("Escribe con tus palabras a partir de las fichas. Puede estar desordenado, "
                    "con errores o en viñetas: la app lo pule sin cambiar tus ideas.")
         borrador = st.text_area("Tu borrador", value=inv.get("borrador") or "", key=f"borr_{iid}",
@@ -391,11 +406,11 @@ with t_inv:
         c1, c2 = st.columns(2)
         modo = c1.selectbox("Qué hacer con el borrador", list(prompts.MODOS_PULIDO), index=1, key=f"modo_{iid}")
         tipo_p = c2.selectbox("Tipo de trabajo", prompts.TIPOS, key=f"tipo_p_{iid}")
-        b1, b2 = st.columns([1, 3])
-        if b1.button("Guardar borrador", key=f"save_b_{iid}"):
+        fila = st.container(horizontal=True)
+        if fila.button("Guardar borrador", key=f"save_b_{iid}"):
             actualizar_investigacion(iid, borrador=borrador)
             st.toast("Borrador guardado.")
-        if b2.button("Pulir mi borrador", type="primary", key=f"pulir_{iid}"):
+        if fila.button("Pulir mi borrador", type="primary", key=f"pulir_{iid}"):
             if len(borrador.strip()) < 40:
                 st.warning("Escribe un poco más antes de pulir.")
             elif len(borrador) > MAX_CARACTERES:
@@ -404,7 +419,7 @@ with t_inv:
                 uso = {}
                 msg = prompts.mensaje_pulido(borrador, tarjeta_activa, tipo_p, modo, inv["consigna"], fichas)
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_pulido_nuevo"):
                         bruto = st.write_stream(llamar(modelo, prompts.SISTEMA_PULIDO, msg, "pulido", uso))
                     pulido, obs = prompts.separar_observaciones(bruto)
                     registrar_uso(perfil_id, "pulido", modelo, uso["in"], uso["out"], borrador, pulido, modo, tipo_p)
@@ -428,12 +443,12 @@ with t_inv:
             st.markdown("**Resultado**")
             r1, r2, r3 = st.tabs(["Texto pulido", "Ver cambios", "Para revisar"])
             with r1:
-                with st.container(border=True):
+                with st.container(border=True, key="lectura_pulido"):
                     st.markdown(inv["pulido"])
                 bloque_copiar(inv["pulido"])
             with r2:
-                st.caption("Tachado en rojo: lo que se quitó. En verde: lo que se agregó.")
-                with st.container(border=True):
+                st.caption("Tachado en rojo: lo que se quitó. Subrayado en verde: lo que se agregó.")
+                with st.container(border=True, key="lectura_cambios"):
                     st.markdown(diff_html(inv.get("pulido_base") or "", inv["pulido"]), unsafe_allow_html=True)
             with r3:
                 st.markdown(inv.get("observaciones") or "- Sin observaciones.")
@@ -462,7 +477,7 @@ with t_rew:
             elif presupuesto_ok():
                 uso = {}
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_reescrito_nuevo"):
                         resultado = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_REESCRITURA,
                             prompts.mensaje_reescritura(texto, tarjeta_activa, tipo, nivel), "reescritura", uso))
@@ -478,18 +493,18 @@ with t_rew:
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
         elif st.session_state.get("ultimo"):
-            with st.container(border=True):
+            with st.container(border=True, key="lectura_reescrito"):
                 st.write(st.session_state.ultimo)
         if st.session_state.get("ultimo"):
             bloque_copiar(st.session_state.ultimo)
             if st.session_state.get("ultimo_original"):
-                with st.expander("Ver cambios"):
+                with st.expander("Ver cambios"), st.container(key="serif_cambios_reescrito"):
                     st.markdown(diff_html(st.session_state.ultimo_original, st.session_state.ultimo),
                                 unsafe_allow_html=True)
 
 # --- Tarjeta de voz
 with t_card:
-    opciones = ["➕ Nueva tarjeta"] + nombres
+    opciones = ["+ Nueva tarjeta"] + nombres
     sel = st.selectbox("Editar", opciones, index=opciones.index(perfil["nombre"]) if perfil else 0)
     actual = next((p for p in lista if p["nombre"] == sel), None)
     izq, der = st.columns(2, gap="large")
@@ -508,7 +523,7 @@ with t_card:
             elif presupuesto_ok():
                 uso = {}
                 try:
-                    with st.container(border=True):
+                    with st.container(border=True, key="lectura_tarjeta_nueva"):
                         nueva = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_TARJETA,
                             prompts.mensaje_tarjeta(muestras[:60_000], notas), "tarjeta", uso))
@@ -543,11 +558,11 @@ with t_hist:
              .in_("tipo_uso", ["reescritura", "sintesis", "pulido"]).order("creado", desc=True).limit(30).execute().data)
     if not filas:
         st.info("Todavía no hay síntesis, borradores pulidos ni reescrituras.")
-    for f in filas:
+    for n, f in enumerate(filas):
         fecha = pd.to_datetime(f["creado"]).tz_convert("America/Lima").strftime("%d/%m/%Y %H:%M")
         etiqueta = {"sintesis": "Síntesis", "pulido": "Borrador pulido"}.get(f["tipo_uso"], "Reescritura")
         with st.expander(f"{fecha} · {etiqueta} · {f['tipo_trabajo'] or ''} · {f['texto_original'][:60]}…"):
-            a, b = st.columns(2)
+            a, b = st.container(key=f"serif_historial_{n}").columns(2)
             a.markdown("**Consigna**" if f["tipo_uso"] == "sintesis" else "**Original**")
             a.write(f["texto_original"])
             b.markdown("**Resultado**")

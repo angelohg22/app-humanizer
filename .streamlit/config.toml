@@ -1,0 +1,44 @@
+# Tema de la app, al estilo de las plataformas de Apple: fondo agrupado gris, celdas
+# blancas y azul de sistema como único acento. Los valores salen de la tabla de tokens de
+# github.com/dickwu/apple-design-skill; los de texto y botones cumplen contraste 4.5:1.
+# El rojo y el verde quedan reservados para "quitado" y "agregado" en la vista de cambios.
+# Requiere Streamlit 1.51+ (secciones theme.light y theme.dark).
+# Lo que el tema no cubre (pestañas, listas, tipografía de lectura) está en estilos.css.
+
+[theme]
+# Letra del sistema de cada dispositivo: San Francisco en Apple, Segoe en Windows, Roboto en Android.
+font = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+headingFont = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+headingFontSizes = ["2.125rem", "1.75rem", "1.375rem", "1.25rem", "1.0625rem", "1rem"]
+headingFontWeights = [700, 700, 700, 600, 600, 600]
+baseRadius = "0.875rem"
+buttonRadius = "0.875rem"
+linkUnderline = false
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#0071EC"
+backgroundColor = "#F2F2F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#000000"
+linkColor = "#0062CE"
+borderColor = "#D1D1D6"
+# Gráfico de costos: un color por tipo de uso, distinguibles también con daltonismo.
+chartCategoricalColors = ["#1F6FA8", "#B97A14", "#078A78", "#C0512F", "#8A5FB0"]
+
+[theme.light.sidebar]
+backgroundColor = "#E9E9EE"
+secondaryBackgroundColor = "#FFFFFF"
+
+[theme.dark]
+primaryColor = "#0974DF"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#1C1C1E"
+textColor = "#FFFFFF"
+linkColor = "#3F9EFF"
+borderColor = "#38383A"
+chartCategoricalColors = ["#4A96CE", "#BF8420", "#1FA08E", "#D0694A", "#A87BCB"]
+
+[theme.dark.sidebar]
+backgroundColor = "#1C1C1E"
+secondaryBackgroundColor = "#2C2C2E"

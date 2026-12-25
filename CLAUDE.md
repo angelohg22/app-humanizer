@@ -36,7 +36,10 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
 | `migracion_001_investigacion.sql` | Agrega investigaciones y fuentes a una BD de la primera versión |
 | `migracion_002_borrador.sql` | Agrega `borrador`, `pulido`, `pulido_base`, `observaciones` y el tipo de uso `pulido` |
 | `tests/smoke_test.py` | Prueba de humo con Supabase y Claude simulados |
+| `tests/demo_local.py` | Demo en localhost sin claves: carga el `app.py` real con Supabase (en memoria) y Claude simulados; la lectura de links es real |
 | `.streamlit/secrets.toml.example` | Claves necesarias: `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `APP_PASSWORD`, `LIMITE_MENSUAL_USD` |
+| `.streamlit/config.toml` | Tema claro y oscuro al estilo Apple (requiere Streamlit 1.51+). El acento es azul porque rojo y verde ya significan quitado/agregado en la vista de cambios |
+| `estilos.css` | Lo que el tema no cubre: pestañas y panel lateral de vidrio, botones, lista de fichas, tipografía de lectura, accesibilidad. La serif se activa con `st.container(key="lectura_…")` (tarjeta con borde) o `key="serif_…"` (texto dentro de otra celda). Se inyecta con `st.html`. Probado con Streamlit 1.69 |
 | `README.md` | Guía de puesta en marcha para humanos |
 
 ## Cómo funciona
@@ -72,6 +75,8 @@ cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # rellenar
 streamlit run app.py
 ```
 
+Ver la app en el navegador sin claves ni gasto: `streamlit run tests/demo_local.py --server.address localhost` (la contraseña está en ese archivo).
+
 Pruebas sin gastar tokens: `python tests/smoke_test.py`. Usa `streamlit.testing.v1.AppTest` con `supabase.create_client`, `anthropic.Anthropic` y `fuentes.extraer` reemplazados por dobles (fakes) antes de cargar la app, y `at.secrets[...]` con valores falsos. Al tocar la UI, busca widgets por `label` o `key`, no por índice (el orden de pestañas cambia). Antes de dar algo por terminado: `python -m py_compile *.py` y la prueba de humo; si se migra a pytest, conservar el patrón de fakes.
 
 ## Estado (dic. 2026)
@@ -93,21 +98,27 @@ Trabajar **una tarea a la vez**, en orden: Paso 0 → Nivel 1 → Nivel 2. Al te
 Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso y verifica lo que se puede verificar desde la terminal. Nunca pedir que pegue claves en el chat: van directo en `.streamlit/secrets.toml`.
 
 - [x] **0.1 Repo:** repo privado en GitHub, `.gitignore` verificado (excluye `secrets.toml`), primer commit.
-- [ ] **0.2 Entorno local:** crear `.venv`, `pip install -r requirements.txt`, correr `python tests/smoke_test.py`. _(Verificado en la nube con Python 3.13; falta en la PC de Angelo.)_
+- [x] **0.2 Entorno local:** crear `.venv`, `pip install -r requirements.txt`, correr `python tests/smoke_test.py`. _(Verificado en la PC de Angelo con Python 3.14.)_
 - [ ] **0.3 Claves (Angelo):** API key en console.anthropic.com con límite de gasto mensual; proyecto en Supabase; correr `schema.sql` en el SQL Editor; copiar la plantilla a `.streamlit/secrets.toml` y rellenarla.
 - [ ] **0.4 Prueba real con Haiku** (barato): `streamlit run app.py`, crear una tarjeta de voz, una investigación con 2–3 links reales (incluir un PDF), una síntesis y un borrador pulido en cada modo. Anotar aquí qué links fallaron y qué ajustes de prompts hacen falta.
 - [ ] **0.5 Desplegar:** repo privado en GitHub, app en share.streamlit.io, pegar los secrets en *Advanced settings*, probar el link desde el celular y pasárselo a ella con la contraseña.
 
 ### Nivel 1 — Diseño pulido en Streamlit (meta: una tarde)
 
-Dirección visual: **académica, sobria y cálida**, como una ficha de biblioteca. Fondo claro, una tinta oscura legible, un color de acento (no morado ni neón) y una tipografía serif para los textos largos (síntesis y fichas), sans-serif para la interfaz. Debe verse bien en el tema claro y en el oscuro, y en un celular.
+Dirección visual (decidida por Angelo en dic. 2026): **estilo Apple**, siguiendo la skill [dickwu/apple-design-skill](https://github.com/dickwu/apple-design-skill). Reemplaza a la anterior de papel cálido y títulos en serif. Reglas:
 
-- [ ] **1.1 Tema:** crear `.streamlit/config.toml` con `[theme]` (colores, fuente, radios de borde).
-- [ ] **1.2 CSS propio:** un archivo `estilos.css` inyectado con `st.markdown(..., unsafe_allow_html=True)`, limitado a lo que el tema no cubre: tarjetas, tipografía de lectura, espaciados. Usar selectores estables (`data-testid`) y evitar clases internas generadas por Streamlit, que cambian entre versiones.
-- [ ] **1.3 Fichas como tarjetas:** autor (año) y título bien jerarquizados, resumen legible, referencia APA en letra más pequeña, acciones (abrir fuente, quitar) discretas.
-- [ ] **1.4 Pasos visibles en Investigar:** "1. Fuentes", "2. Síntesis (opcional)" y "3. Tu borrador", con un indicador de estado (cuántas fichas hay, si hay síntesis, si el borrador ya está pulido). El paso 3 es el protagonista.
+- Fondo agrupado gris con celdas blancas (negro y `#1c1c1e` en oscuro); azul de sistema como único acento.
+- Letra del sistema en la interfaz; serif solo para leer y escribir textos largos (fichas, síntesis, borrador, pulido, historial).
+- Liquid Glass (aproximado con `backdrop-filter` en `estilos.css`) solo en lo que flota: la cápsula de pestañas principales, que queda fija al bajar, y el panel lateral. Nunca en fichas, textos ni formularios, ni vidrio sobre vidrio. Con «reducir transparencia» del sistema pasa a sólido.
+- Pocos botones destacados: en Investigar lo es «Pulir mi borrador», y «Resumir links» mientras no haya fichas.
+- Contraste de texto de 4.5:1 o más en ambos temas; nada se comunica solo con color. Debe verse bien en un celular.
+
+- [x] **1.1 Tema:** `.streamlit/config.toml` con temas claro y oscuro, letra del sistema, radios de borde y colores del gráfico.
+- [x] **1.2 CSS propio:** un archivo `estilos.css` inyectado con `st.html(ruta)`, limitado a lo que el tema no cubre: tarjetas, tipografía de lectura, espaciados. Usar selectores estables (`data-testid` y las clases `st-key-…` de los `key=`) y evitar clases internas generadas por Streamlit, que cambian entre versiones.
+- [x] **1.3 Fichas** (como lista agrupada desplegable): autor (año) y título bien jerarquizados, resumen legible, referencia APA en letra más pequeña, acciones (abrir fuente, quitar) discretas.
+- [x] **1.4 Pasos visibles en Investigar:** "1. Fuentes", "2. Síntesis (opcional)" y "3. Tu borrador", con un indicador de estado (cuántas fichas hay, si hay síntesis, si el borrador ya está pulido). El paso 3 es el protagonista.
 - [ ] **1.5 Estados vacíos y mensajes:** cada pantalla sin datos explica qué hacer; los errores dicen qué pasó y cómo seguir, en español sencillo.
-- [ ] **1.6 Pantalla de login** con el nombre de la app y una línea de bienvenida.
+- [x] **1.6 Pantalla de login** con el nombre de la app y una línea de bienvenida.
 
 Restricción: en el nivel 1 **no se toca la lógica** (BD, prompts, llamadas a Claude). Solo presentación.
 

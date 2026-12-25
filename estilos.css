@@ -1,0 +1,257 @@
+/* Estilo Apple de la app: lo que .streamlit/config.toml no cubre.
+ * Tokens y medidas basados en github.com/dickwu/apple-design-skill (MIT).
+ *
+ * - Selectores: solo data-testid, roles ARIA y las clases st-key-… que pone app.py con key=.
+ *   Nunca las clases st-emotion-cache-…, que cambian entre versiones de Streamlit.
+ * - Claro/oscuro: light-dark() sigue el color-scheme que Streamlit pone en .stApp.
+ * - Liquid Glass (aproximado con backdrop-filter) solo en lo que flota: pestañas principales y
+ *   panel lateral. Nunca en fichas, textos ni formularios, y nunca vidrio sobre vidrio.
+ */
+
+.stApp {
+  --texto-2: light-dark(rgba(60, 60, 67, .78), rgba(235, 235, 245, .62));
+  --separador: light-dark(rgba(60, 60, 67, .2), rgba(84, 84, 88, .6));
+  --celda: light-dark(#fff, #1c1c1e);
+  --relleno: light-dark(rgba(120, 120, 128, .14), rgba(120, 120, 128, .28));
+  --relleno-2: light-dark(rgba(120, 120, 128, .22), rgba(120, 120, 128, .4));
+  --acento: light-dark(#007aff, #0a84ff);
+  --acento-texto: light-dark(#0056b5, #4aa4ff);
+  --rojo-texto: light-dark(#c4281f, #ff6961);
+  --segmento: light-dark(#fff, #636366);
+  --fondo: light-dark(#f2f2f7, #000);
+  --vidrio: light-dark(rgba(255, 255, 255, .48), rgba(58, 58, 60, .5));
+  --vidrio-panel: light-dark(rgba(255, 255, 255, .72), rgba(36, 36, 38, .78));
+  --vidrio-filtro: blur(14px) saturate(180%);
+  --vidrio-borde: light-dark(rgba(255, 255, 255, .8), rgba(255, 255, 255, .14));
+  /* brillo arriba, reflejo tenue abajo, contorno fino y sombra suave */
+  --vidrio-sombra:
+    inset 0 1px 0 light-dark(#fff, rgba(255, 255, 255, .22)),
+    inset 0 -1px 0 light-dark(rgba(255, 255, 255, .5), rgba(255, 255, 255, .06)),
+    0 0 0 .5px light-dark(rgba(0, 0, 0, .1), rgba(0, 0, 0, .6)),
+    0 8px 28px light-dark(rgba(0, 0, 0, .12), rgba(0, 0, 0, .5));
+  --lectura: ui-serif, "New York", "Source Serif", Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Página ---------- */
+/* Borde de scroll: el contenido se difumina y desvanece al llegar arriba, sin barra sólida */
+[data-testid="stHeader"] { height: 3.25rem; min-height: 0; background: none; }
+[data-testid="stHeader"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1.25rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--fondo) 55%, transparent), transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(#000 50%, transparent);
+  mask-image: linear-gradient(#000 50%, transparent);
+}
+[data-testid="stMain"] { scroll-padding-top: 7rem; }
+[data-testid="stMainBlockContainer"] {
+  max-width: 1040px;
+  padding: 4.5rem clamp(1rem, 4vw, 2.5rem) 6rem;
+}
+[data-testid="stHeading"] h1 { letter-spacing: -.02em; }
+[data-testid="stHeading"] h2, [data-testid="stHeading"] h3 { letter-spacing: -.015em; }
+/* Cada paso de Investigar respira más que los elementos dentro de él */
+[data-testid="stMain"] [data-testid="stHeading"] h3 { padding-top: 1.75rem; }
+[data-testid="stCaptionContainer"] { color: var(--texto-2); opacity: 1; }
+/* Estado de cada paso, junto al título (Streamlit fija sus colores en línea) */
+.stApp [data-testid="stHeading"] .stMarkdownBadge {
+  margin-left: .35rem;
+  padding: .2rem .6rem;
+  border-radius: 999px;
+  background: var(--relleno) !important;
+  color: var(--texto-2) !important;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+[data-testid="stSliderThumbValue"] { color: var(--acento-texto); }
+[data-testid="stMetricValue"] { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; }
+
+/* ---------- Pestañas: control segmentado ---------- */
+[role="tablist"] {
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--relleno);
+}
+[data-testid="stTab"] {
+  min-height: 34px;
+  height: auto;
+  padding: 0 .95rem;
+  border-radius: 9px;
+  color: inherit;
+  transition: background .2s ease-out;
+}
+[data-testid="stTab"] p { font-size: .9375rem; font-weight: 500; }
+[data-testid="stTab"]:hover { color: inherit; background: var(--relleno); }
+[data-testid="stTab"][aria-selected="true"] {
+  color: inherit;
+  background: var(--segmento);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 3px 8px rgba(0, 0, 0, .06);
+}
+[data-testid="stTab"][aria-selected="true"] p { font-weight: 600; }
+[data-testid="stTab"] .react-aria-SelectionIndicator { display: none; }
+
+/* Pestañas principales: cápsula de vidrio que queda fija al bajar. Las de «Resultado», que están
+ * dentro de otra pestaña, son contenido y siguen sólidas. El z-index es el de la cabecera de
+ * Streamlit: por encima de ella y por debajo del panel lateral. */
+[role="tablist"]:not([data-testid="stTabPanel"] *) {
+  position: sticky;
+  top: 3.25rem;
+  z-index: 999990;
+  padding: 4px;
+  border: .5px solid var(--vidrio-borde);
+  border-radius: 999px;
+  background: var(--vidrio);
+  -webkit-backdrop-filter: var(--vidrio-filtro);
+  backdrop-filter: var(--vidrio-filtro);
+  box-shadow: var(--vidrio-sombra);
+}
+[role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"] { min-height: 36px; border-radius: 999px; }
+[role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"][aria-selected="true"] {
+  background: light-dark(rgba(255, 255, 255, .92), rgba(255, 255, 255, .2));
+}
+/* Con ancho de sobra, la cápsula comparte fila con el menú de Streamlit */
+@media (min-width: 1200px) {
+  [role="tablist"]:not([data-testid="stTabPanel"] *) { top: .4rem; }
+}
+
+/* ---------- Panel lateral: vidrio flotante ---------- */
+[data-testid="stSidebar"] { background: transparent; border: 0; }
+[data-testid="stSidebarResizeHandle"]:not(:hover) { background: none; }
+[data-testid="stSidebar"] [data-testid="stProgressBarTrack"] { background: var(--relleno); }
+[data-testid="stSidebarContent"] {
+  height: calc(100% - 1rem);
+  margin: .5rem;
+  width: calc(100% - 1rem);
+  border: .5px solid var(--vidrio-borde);
+  border-radius: 22px;
+  background: var(--vidrio-panel);
+  -webkit-backdrop-filter: var(--vidrio-filtro);
+  backdrop-filter: var(--vidrio-filtro);
+  box-shadow: var(--vidrio-sombra);
+}
+
+/* ---------- Botones ---------- */
+[data-testid^="stBaseButton-primary"],
+[data-testid^="stBaseButton-secondary"] {
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 0;
+  transition: transform .15s ease-out, opacity .15s ease-out, background .15s ease-out;
+}
+[data-testid^="stBaseButton-primary"] p,
+[data-testid^="stBaseButton-secondary"] p { font-weight: 600; }
+[data-testid^="stBaseButton-secondary"] { background: var(--relleno); color: var(--acento-texto); }
+[data-testid^="stBaseButton-secondary"]:hover { background: var(--relleno-2); color: var(--acento-texto); }
+[data-testid^="stBaseButton-"]:active { transform: scale(.97); opacity: .85; }
+.stApp :is(button, a, summary, [role="tab"]):focus-visible {
+  outline: 3px solid var(--acento);
+  outline-offset: 2px;
+}
+
+/* ---------- Celdas: desplegables, tarjetas y formularios ---------- */
+[data-testid="stExpander"] details,
+[data-testid="stForm"],
+[class*="st-key-lectura_"] {
+  background: var(--celda);
+  border-color: var(--separador);
+}
+[data-testid="stExpander"] summary { min-height: 44px; }
+
+/* Fichas: una sola lista agrupada, con separadores entre filas */
+.st-key-fichas {
+  background: var(--celda);
+  border: 1px solid var(--separador);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.st-key-fichas [data-testid="stExpander"] details { border: 0; border-radius: 0; background: none; }
+.st-key-fichas > * + * { border-top: 1px solid var(--separador); }
+.st-key-fichas summary:focus-visible { outline-offset: -3px; }
+.st-key-fichas [data-testid^="stBaseLinkButton-"] { color: var(--acento-texto); }
+[class*="st-key-del_"] button, [class*="st-key-del_"] button:hover { color: var(--rojo-texto); }
+
+/* ---------- Lectura y escritura: serif, renglón cómodo ---------- */
+[class*="st-key-lectura_"] { padding: 1.5rem clamp(1rem, 4vw, 2rem); }
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"],
+[class*="st-key-borr_"] textarea {
+  font-family: var(--lectura);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] {
+  max-width: 44rem;
+  margin-bottom: 0;            /* sin esto la última línea queda pegada al borde */
+}
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] :is(p, li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] > :last-child { margin-bottom: 0; }
+/* Los subtítulos que escriba Claude no deben competir con los de la página */
+:is([class*="st-key-lectura_"], [class*="st-key-serif_"]) [data-testid="stMarkdownContainer"] :is(h1, h2, h3, h4) {
+  font-family: inherit;
+  font-size: 1.2rem;
+  padding: 1rem 0 .25rem;
+}
+[class*="st-key-borr_"] textarea { padding: 1.25rem clamp(1rem, 4vw, 1.75rem); }
+
+/* ---------- Entrada ---------- */
+.st-key-login { max-width: 380px; margin: 12vh auto 0; }
+
+/* ---------- Pantallas angostas y táctiles ---------- */
+@media (max-width: 640px), (pointer: coarse) {
+  .stApp [role="tablist"] [data-testid="stTab"][role="tab"] { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding-top: 4rem; }
+  /* Las cinco pestañas a la vista, sin desplazar: letra menor y nombres en dos líneas */
+  [role="tablist"]:not([data-testid="stTabPanel"] *) { width: 100%; border-radius: 26px; }
+  [role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"] {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: min-content;
+    padding: 0 .3rem;
+    border-radius: 22px;
+  }
+  [role="tablist"]:not([data-testid="stTabPanel"] *) [data-testid="stTab"] p {
+    font-size: .75rem;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+
+/* ---------- Ajustes de accesibilidad del sistema ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .stApp *, .stApp *::before, .stApp *::after { transition-duration: .01ms !important; }
+  [data-testid^="stBaseButton-"]:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .stApp {
+    --vidrio: light-dark(#fff, #2c2c2e);
+    --vidrio-panel: light-dark(#fff, #1c1c1e);
+    --vidrio-filtro: none;
+  }
+  [data-testid="stHeader"]::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .stApp {
+    --texto-2: light-dark(rgba(60, 60, 67, .9), rgba(235, 235, 245, .85));
+    --separador: light-dark(rgba(60, 60, 67, .7), rgba(235, 235, 245, .5));
+    --vidrio: light-dark(rgba(255, 255, 255, .95), rgba(28, 28, 30, .95));
+    --vidrio-panel: var(--vidrio);
+    --vidrio-borde: var(--separador);
+  }
+}
