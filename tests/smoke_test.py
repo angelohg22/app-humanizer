@@ -1,0 +1,123 @@
+"""Prueba de humo SIN gastar tokens: simula Supabase y la API de Claude.
+Uso: python tests/smoke_test.py  (desde la raíz del proyecto)
+"""
+import sys, types, json, io
+from pathlib import Path
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ))
+import fuentes
+
+# --- extracción HTML
+html = "<html><head><title>Ansiedad y sueño</title><meta name='author' content='María Pérez'></head><body><nav>Menú</nav><article><h1>Ansiedad y sueño</h1>" + "".join(f"<p>Párrafo {i}: los estudiantes universitarios que duermen menos de seis horas reportan más ansiedad académica según la encuesta aplicada a 1200 personas.</p>" for i in range(8)) + "</article></body></html>"
+d = fuentes.html_a_doc(html, "https://ejemplo.org/a")
+print("HTML:", d["titulo"], "|", d["autor"], "|", len(d["texto"]), "chars")
+
+# --- extracción PDF
+from pypdf import PdfWriter
+from pypdf.generic import NameObject
+w = PdfWriter(); w.add_blank_page(200,200); w.add_metadata({"/Title":"Informe X","/Author":"OMS"})
+b = io.BytesIO(); w.write(b)
+p = fuentes._pdf(b.getvalue()); print("PDF meta:", p["titulo"], p["autor"], "texto:", len(p["texto"]))
+try: fuentes.extraer("ftp://x")
+except fuentes.ErrorFuente as e: print("Validación:", e)
+
+# --- fakes BD
+class Q:
+    store={"perfiles":[{"id":1,"nombre":"Ana","tarjeta":"TONO: sobrio","muestras":"x","notas":""}],
+           "usos":[],"investigaciones":[],"fuentes":[]}
+    ids={}
+    def __init__(s,t): s.t=t; s.op="select"; s.payload=None; s.f=[]
+    def select(s,*a): return s
+    def order(s,*a,**k): return s
+    def eq(s,c,v): s.f.append((c,v)); return s
+    def in_(s,c,v): s.f.append((c,tuple(v))); return s
+    def gte(s,*a): return s
+    def limit(s,*a): return s
+    def insert(s,p): s.op="insert"; s.payload=p; return s
+    def update(s,p): s.op="update"; s.payload=p; return s
+    def delete(s): s.op="delete"; return s
+    def match(s,r): return all((r.get(c) in v) if isinstance(v,tuple) else r.get(c)==v for c,v in s.f)
+    def execute(s):
+        rows=Q.store[s.t]
+        if s.op=="insert":
+            Q.ids[s.t]=Q.ids.get(s.t,10)+1
+            base={"id":Q.ids[s.t],"creado":"2026-12-20T17:00:00+00:00"}
+            if s.t=="investigaciones": base.update(sintesis="",actualizado="")
+            rows.append({**base,**s.payload})
+        elif s.op=="update":
+            for r in rows:
+                if s.match(r): r.update(s.payload)
+        elif s.op=="delete":
+            Q.store[s.t]=[r for r in rows if not s.match(r)]
+        return types.SimpleNamespace(data=[r for r in Q.store[s.t] if s.match(r)])
+class C:
+    def table(s,t): return Q(t)
+import supabase; supabase.create_client=lambda *a: C()
+
+# --- fakes Claude
+import anthropic
+calls=[]
+class S:
+    def __init__(s,parts): s.text_stream=iter(parts)
+    def __enter__(s): return s
+    def __exit__(s,*a): pass
+    def get_final_message(s):
+        return types.SimpleNamespace(usage=types.SimpleNamespace(input_tokens=3000,output_tokens=900),stop_reason="end_turn")
+class M:
+    def stream(s,**k):
+        calls.append(("stream",k["messages"][0]["content"]))
+        if "pule el BORRADOR" in k["system"]:
+            return S(["La falta de sueño aumenta la ansiedad.", "\n===OBSERVACIONES===\n", "- Falta citar (Pérez, 2021)."])
+        return S(["La ansiedad ", "(Pérez, 2021)."])
+    def create(s,**k):
+        calls.append(("create",k["messages"][0]["content"]))
+        txt='```json\n'+json.dumps({"titulo":"Ansiedad y sueño","autor":"Pérez","anio":"2021","referencia_apa":"Pérez, M. (2021). Ansiedad y sueño. https://ejemplo.org/a","resumen":"**Idea principal:** dormir poco aumenta la ansiedad."})+'\n```'
+        return types.SimpleNamespace(content=[types.SimpleNamespace(type="text",text=txt)],usage=types.SimpleNamespace(input_tokens=4000,output_tokens=400))
+anthropic.Anthropic=lambda **k: types.SimpleNamespace(messages=M())
+
+def fake_extraer(url):
+    if "malo" in url: raise fuentes.ErrorFuente("muro de pago")
+    return {"url":url,"titulo":"","autor":"","fecha":"","texto":"x"*500}
+fuentes.extraer=fake_extraer
+
+from streamlit.testing.v1 import AppTest
+at=AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30)
+for k,v in {"APP_PASSWORD":"clave","ANTHROPIC_API_KEY":"x","SUPABASE_URL":"u","SUPABASE_KEY":"k"}.items(): at.secrets[k]=v
+at.run(); at.text_input[0].input("clave"); at.button[0].click(); at.run()
+def btn(label): return [b for b in at.button if b.label==label][0]
+# crear investigación
+ti=[t for t in at.text_input if t.label=="Título"][0]; ti.input("Ansiedad académica")
+[t for t in at.text_area if t.label.startswith("Consigna o tema del")][0].input("Explica la relación entre sueño y ansiedad.")
+[b for b in at.button if b.label=="Crear investigación"][0].click(); at.run()
+print("exc crear:", at.exception, "| sel:", at.selectbox(key="sel_inv").value)
+# resumir links
+iid=Q.store["investigaciones"][0]["id"]
+at.text_area(key=f"links_{iid}").input("https://ejemplo.org/a\nhttps://malo.org/b\nhttps://ejemplo.org/a"); at.run()
+btn("Resumir links").click(); at.run()
+print("exc resumir:", at.exception)
+print("avisos:", [w.value for w in at.success]+[w.value for w in at.warning])
+print("fuentes:", len(Q.store["fuentes"]), Q.store["fuentes"][0]["autor"], Q.store["fuentes"][0]["anio"])
+# sintetizar
+btn("Sintetizar con mi voz").click(); at.run()
+print("exc sintesis:", at.exception)
+print("sintesis guardada:", Q.store["investigaciones"][0]["sintesis"])
+print("prompt síntesis incluye cita y tarjeta:", "(Pérez, 2021)" in calls[-1][1], "TONO: sobrio" in calls[-1][1])
+print("usos:", [u["tipo_uso"] for u in Q.store["usos"]], "costo total:", round(sum(u["costo_usd"] for u in Q.store["usos"]),4))
+# historial y uso tabs render
+print("métricas:", [m.value for m in at.metric])
+# pulir borrador propio
+at.text_area(key=f"borr_{iid}").input("- la falta de sueño aumenta la ansiedad, eso dice el estudio"); at.run()
+at.button(key=f"pulir_{iid}").click(); at.run()
+inv0=Q.store["investigaciones"][0]
+print("exc pulido:", at.exception)
+print("pulido:", inv0["pulido"], "| obs:", inv0["observaciones"], "| base guardada:", inv0["pulido_base"][:20])
+print("prompt pulido incluye fichas y modo:", "(Pérez, 2021)" in calls[-1][1], "Además de corregir" in calls[-1][1])
+r2_html=[m.value for m in at.markdown if "<del" in m.value or "<ins" in m.value]
+print("vista de cambios renderizada:", bool(r2_html))
+# quitar fuente
+[b for b in at.button if b.label=="Quitar esta fuente"][0].click(); at.run()
+print("tras quitar:", len(Q.store["fuentes"]), "exc:", at.exception)
+
+assert not at.exception and [u["tipo_uso"] for u in Q.store["usos"]] == ["resumen", "sintesis", "pulido"]
+assert Q.store["investigaciones"][0]["observaciones"].startswith("- Falta citar")
+print("\nOK: todas las pruebas pasaron")

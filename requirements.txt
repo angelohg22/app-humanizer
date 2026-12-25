@@ -1,0 +1,7 @@
+streamlit>=1.40
+anthropic>=0.60
+supabase>=2.10
+pandas>=2.2
+requests>=2.32
+trafilatura>=2.0
+pypdf>=5.0
