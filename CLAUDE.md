@@ -91,8 +91,8 @@ Trabajar **una tarea a la vez**, en orden: Paso 0 → Nivel 1 → Nivel 2. Al te
 
 Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso y verifica lo que se puede verificar desde la terminal. Nunca pedir que pegue claves en el chat: van directo en `.streamlit/secrets.toml`.
 
-- [ ] **0.1 Repo:** `git init`, revisar que `.gitignore` excluya `secrets.toml`, primer commit.
-- [ ] **0.2 Entorno local:** crear `.venv`, `pip install -r requirements.txt`, correr `python tests/smoke_test.py`.
+- [x] **0.1 Repo:** repo privado en GitHub, `.gitignore` verificado (excluye `secrets.toml`), primer commit.
+- [ ] **0.2 Entorno local:** crear `.venv`, `pip install -r requirements.txt`, correr `python tests/smoke_test.py`. _(Verificado en la nube con Python 3.13; falta en la PC de Angelo.)_
 - [ ] **0.3 Claves (Angelo):** API key en console.anthropic.com con límite de gasto mensual; proyecto en Supabase; correr `schema.sql` en el SQL Editor; copiar la plantilla a `.streamlit/secrets.toml` y rellenarla.
 - [ ] **0.4 Prueba real con Haiku** (barato): `streamlit run app.py`, crear una tarjeta de voz, una investigación con 2–3 links reales (incluir un PDF), una síntesis y un borrador pulido en cada modo. Anotar aquí qué links fallaron y qué ajustes de prompts hacen falta.
 - [ ] **0.5 Desplegar:** repo privado en GitHub, app en share.streamlit.io, pegar los secrets en *Advanced settings*, probar el link desde el celular y pasárselo a ella con la contraseña.
