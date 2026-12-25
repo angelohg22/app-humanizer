@@ -56,23 +56,25 @@ import supabase; supabase.create_client=lambda *a: C()
 
 # --- fakes Claude
 import anthropic
-calls=[]
+calls=[]; kw=[]
+sim={"stop":"end_turn","vacio":False}      # para simular respuestas cortadas o vacías
 class S:
     def __init__(s,parts): s.text_stream=iter(parts)
     def __enter__(s): return s
     def __exit__(s,*a): pass
     def get_final_message(s):
-        return types.SimpleNamespace(usage=types.SimpleNamespace(input_tokens=3000,output_tokens=900),stop_reason="end_turn")
+        return types.SimpleNamespace(usage=types.SimpleNamespace(input_tokens=3000,output_tokens=900),stop_reason=sim["stop"])
 class M:
     def stream(s,**k):
-        calls.append(("stream",k["messages"][0]["content"]))
+        calls.append(("stream",k["messages"][0]["content"])); kw.append(k)
+        if sim["vacio"]: return S([])
         if "pule el BORRADOR" in k["system"]:
             return S(["La falta de sueño aumenta la ansiedad.", "\n===OBSERVACIONES===\n", "- Falta citar (Pérez, 2021)."])
         return S(["La ansiedad ", "(Pérez, 2021)."])
     def create(s,**k):
-        calls.append(("create",k["messages"][0]["content"]))
+        calls.append(("create",k["messages"][0]["content"])); kw.append(k)
         txt='```json\n'+json.dumps({"titulo":"Ansiedad y sueño","autor":"Pérez","anio":"2021","referencia_apa":"Pérez, M. (2021). Ansiedad y sueño. https://ejemplo.org/a","resumen":"**Idea principal:** dormir poco aumenta la ansiedad."})+'\n```'
-        return types.SimpleNamespace(content=[types.SimpleNamespace(type="text",text=txt)],usage=types.SimpleNamespace(input_tokens=4000,output_tokens=400))
+        return types.SimpleNamespace(content=[types.SimpleNamespace(type="text",text=txt)],usage=types.SimpleNamespace(input_tokens=4000,output_tokens=400),stop_reason=sim["stop"])
 anthropic.Anthropic=lambda **k: types.SimpleNamespace(messages=M())
 
 def fake_extraer(url):
@@ -120,4 +122,49 @@ print("tras quitar:", len(Q.store["fuentes"]), "exc:", at.exception)
 
 assert not at.exception and [u["tipo_uso"] for u in Q.store["usos"]] == ["resumen", "sintesis", "pulido"]
 assert Q.store["investigaciones"][0]["observaciones"].startswith("- Falta citar")
+
+# --- respuestas cortadas o vacías: se avisa, se registra el uso y no se pierde lo guardado
+def avisos(): return " ".join(w.value for w in at.warning)
+def nuevo_uso(antes, tipo): return [u["tipo_uso"] for u in Q.store["usos"][antes:]]==[tipo]
+inv0=Q.store["investigaciones"][0]
+pulido_previo=inv0["pulido"]
+
+n=len(Q.store["usos"]); sim.update(stop="max_tokens",vacio=False)
+at.text_area(key=f"links_{iid}").input("https://ejemplo.org/c"); btn("Resumir links").click(); at.run()
+assert not at.exception and "se cortó" in avisos() and not Q.store["fuentes"] and nuevo_uso(n,"resumen")
+
+n=len(Q.store["usos"]); at.button(key=f"pulir_{iid}").click(); at.run()
+assert not at.exception and "se cortó" in avisos() and inv0["pulido"]==pulido_previo and nuevo_uso(n,"pulido")
+
+n=len(Q.store["usos"]); sim.update(vacio=True)
+at.text_area(key=f"borr_{iid}").input("otro borrador, con texto suficiente para que se pueda pulir")
+at.button(key=f"pulir_{iid}").click(); at.run()
+assert not at.exception and "no devolvió texto" in avisos() and nuevo_uso(n,"pulido")
+assert inv0["pulido"]==pulido_previo and inv0["borrador"].startswith("otro borrador")
+
+at.text_area[[t.label for t in at.text_area].index("Tus textos de muestra")].input("Texto propio de muestra. "*40)
+n=len(Q.store["usos"]); btn("Generar tarjeta con Claude").click(); at.run()
+def tarjeta(): return [t for t in at.text_area if t.label=="Tarjeta de voz (editable)"][0].value
+assert not at.exception and "no devolvió texto" in avisos() and tarjeta()=="TONO: sobrio" and nuevo_uso(n,"tarjeta")
+sim.update(vacio=False); btn("Generar tarjeta con Claude").click(); at.run()
+assert not at.exception and "La tarjeta se cortó" in avisos() and tarjeta().startswith("La ansiedad")
+
+[t for t in at.text_area if t.placeholder.startswith("Pega aquí el párrafo")][0].input("Un párrafo para reescribir.")
+btn("Reescribir con mi voz").click(); at.run()
+assert not at.exception and "El texto se cortó" in avisos()
+sim.update(vacio=True); btn("Reescribir con mi voz").click(); at.run()
+assert not at.exception and "no devolvió texto" in avisos() and at.session_state["ultimo"].startswith("La ansiedad")
+
+# síntesis: necesita una ficha
+sim.update(stop="end_turn",vacio=False)
+at.text_area(key=f"links_{iid}").input("https://ejemplo.org/c"); btn("Resumir links").click(); at.run()
+previa=inv0["sintesis"]; sim.update(vacio=True); n=len(Q.store["usos"])
+btn("Sintetizar con mi voz").click(); at.run()
+assert not at.exception and "no devolvió texto" in avisos() and inv0["sintesis"]==previa and nuevo_uso(n,"sintesis")
+sim.update(stop="max_tokens",vacio=False); btn("Sintetizar con mi voz").click(); at.run()
+assert not at.exception and "La síntesis se cortó" in avisos()
+
+# toda llamada deja espacio para razonar y fija el esfuerzo
+assert all(k["max_tokens"]>=8000 and k["output_config"]["effort"] in ("low","medium","high") for k in kw)
+print("respuestas cortadas y vacías: OK")
 print("\nOK: todas las pruebas pasaron")

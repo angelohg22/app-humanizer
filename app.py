@@ -33,6 +33,17 @@ MODELOS = {
     "Sonnet 5.5 (mejor calidad)": ("claude-sonnet-5-5", 2.00, 10.00),
     "Haiku 5.5 (más barato)": ("claude-haiku-5-5", 0.10, 0.50),
 }
+# Por tipo de uso: (max_tokens, esfuerzo de razonamiento).
+# Los modelos 5.5 razonan antes de responder y ese razonamiento también gasta max_tokens,
+# así que el tope debe cubrir razonamiento + texto. Solo se paga lo que se genera, no el tope.
+LIMITES = {
+    "resumen": (8_000, "low"),
+    "tarjeta": (8_000, "medium"),
+    "sintesis": (32_000, "high"),
+    "pulido": (32_000, "medium"),
+    "reescritura": (32_000, "medium"),
+}
+AVISO_VACIO = "Claude no devolvió texto, así que no se cambió lo que ya estaba guardado. Intenta de nuevo."
 MAX_CARACTERES = 40_000          # ~10 páginas por reescritura
 MAX_TEXTO_GUARDADO = 100_000     # texto extraído que se guarda por fuente
 LIMITE_MENSUAL = float(st.secrets.get("LIMITE_MENSUAL_USD", 5.0))
@@ -131,10 +142,12 @@ def presupuesto_ok(mostrar=True) -> bool:
 
 
 # ---------------------------------------------------------------- llamadas a Claude
-def llamar(modelo: str, sistema: str, mensaje: str, max_tokens: int, uso: dict):
-    """Genera texto en streaming y deja los tokens usados en `uso`."""
+def llamar(modelo: str, sistema: str, mensaje: str, tipo_uso: str, uso: dict):
+    """Genera texto en streaming y deja en `uso` los tokens y si la respuesta se cortó."""
+    max_tokens, esfuerzo = LIMITES[tipo_uso]
     with claude().messages.stream(
         model=MODELOS[modelo][0], max_tokens=max_tokens, system=sistema,
+        output_config={"effort": esfuerzo},
         messages=[{"role": "user", "content": mensaje}],
     ) as stream:
         yield from stream.text_stream
@@ -143,12 +156,17 @@ def llamar(modelo: str, sistema: str, mensaje: str, max_tokens: int, uso: dict):
         uso["cortado"] = final.stop_reason == "max_tokens"
 
 
-def llamar_json(modelo: str, sistema: str, mensaje: str, max_tokens: int):
+def llamar_json(modelo: str, sistema: str, mensaje: str, tipo_uso: str):
     """Llamada sin streaming que espera un objeto JSON. Devuelve (dict, tokens_in, tokens_out)."""
+    max_tokens, esfuerzo = LIMITES[tipo_uso]
     r = claude().messages.create(
         model=MODELOS[modelo][0], max_tokens=max_tokens, system=sistema,
+        output_config={"effort": esfuerzo},
         messages=[{"role": "user", "content": mensaje}],
     )
+    if r.stop_reason == "max_tokens":
+        return ({"error": "La respuesta se cortó por largo. Intenta de nuevo."},
+                r.usage.input_tokens, r.usage.output_tokens)
     texto = "".join(b.text for b in r.content if b.type == "text")
     m = re.search(r"\{.*\}", texto, re.S)
     try:
@@ -162,7 +180,7 @@ def llamar_json(modelo: str, sistema: str, mensaje: str, max_tokens: int):
 
 def resumir_fuente(inv_id, doc: dict, modelo: str, perfil_id):
     """Resume una fuente, la guarda en la BD y registra el uso. Lanza fuentes.ErrorFuente."""
-    datos, tin, tout = llamar_json(modelo, prompts.SISTEMA_RESUMEN, prompts.mensaje_resumen(doc), 2000)
+    datos, tin, tout = llamar_json(modelo, prompts.SISTEMA_RESUMEN, prompts.mensaje_resumen(doc), "resumen")
     resumen = (datos.get("resumen") or "").strip()
     registrar_uso(perfil_id, "resumen", modelo, tin, tout, doc.get("url") or doc.get("titulo", ""), resumen)
     if not resumen:
@@ -344,14 +362,17 @@ with t_inv:
                 try:
                     with st.container(border=True):
                         sintesis = st.write_stream(llamar(
-                            modelo, prompts.SISTEMA_SINTESIS, msg, min(16_000, palabras * 4 + 1500), uso))
-                    actualizar_investigacion(iid, sintesis=sintesis)
+                            modelo, prompts.SISTEMA_SINTESIS, msg, "sintesis", uso))
                     registrar_uso(perfil_id, "sintesis", modelo, uso["in"], uso["out"],
                                   inv["consigna"] or inv["titulo"], sintesis, None, tipo_s)
                     st.caption(f"{uso['in'] + uso['out']:,} tokens · US$ {costo(modelo, uso['in'], uso['out']):.4f}")
-                    if uso.get("cortado"):
-                        st.warning("La síntesis se cortó por largo. Baja la extensión o vuelve a generarla.")
-                    bloque_copiar(sintesis)
+                    if not sintesis.strip():
+                        st.warning(AVISO_VACIO)
+                    else:
+                        actualizar_investigacion(iid, sintesis=sintesis)
+                        if uso.get("cortado"):
+                            st.warning("La síntesis se cortó por largo. Baja la extensión o vuelve a generarla.")
+                        bloque_copiar(sintesis)
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
         elif inv["sintesis"]:
@@ -384,17 +405,25 @@ with t_inv:
                 msg = prompts.mensaje_pulido(borrador, tarjeta_activa, tipo_p, modo, inv["consigna"], fichas)
                 try:
                     with st.container(border=True):
-                        bruto = st.write_stream(llamar(modelo, prompts.SISTEMA_PULIDO, msg, 9000, uso))
+                        bruto = st.write_stream(llamar(modelo, prompts.SISTEMA_PULIDO, msg, "pulido", uso))
                     pulido, obs = prompts.separar_observaciones(bruto)
-                    actualizar_investigacion(iid, borrador=borrador, pulido=pulido,
-                                             pulido_base=borrador, observaciones=obs)
                     registrar_uso(perfil_id, "pulido", modelo, uso["in"], uso["out"], borrador, pulido, modo, tipo_p)
-                    if uso.get("cortado"):
-                        st.session_state.avisos = [("aviso", "El texto se cortó por largo: pule el final por separado.")]
+                    if not pulido:
+                        actualizar_investigacion(iid, borrador=borrador)
+                        st.session_state[f"aviso_pulido_{iid}"] = AVISO_VACIO
+                    else:
+                        actualizar_investigacion(iid, borrador=borrador, pulido=pulido,
+                                                 pulido_base=borrador, observaciones=obs)
+                        if uso.get("cortado"):
+                            st.session_state[f"aviso_pulido_{iid}"] = (
+                                "La respuesta se cortó por largo: puede faltar el final del texto o de las "
+                                "observaciones. Pule el borrador por secciones.")
                     st.rerun()
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
 
+        if f"aviso_pulido_{iid}" in st.session_state:   # sobrevive al st.rerun() tras pulir
+            st.warning(st.session_state.pop(f"aviso_pulido_{iid}"))
         if inv.get("pulido"):
             st.markdown("**Resultado**")
             r1, r2, r3 = st.tabs(["Texto pulido", "Ver cambios", "Para revisar"])
@@ -436,12 +465,15 @@ with t_rew:
                     with st.container(border=True):
                         resultado = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_REESCRITURA,
-                            prompts.mensaje_reescritura(texto, tarjeta_activa, tipo, nivel), 8000, uso))
+                            prompts.mensaje_reescritura(texto, tarjeta_activa, tipo, nivel), "reescritura", uso))
                     registrar_uso(perfil_id, "reescritura", modelo, uso["in"], uso["out"], texto, resultado, nivel, tipo)
-                    st.session_state.ultimo = resultado
-                    st.session_state.ultimo_original = texto
+                    if resultado.strip():
+                        st.session_state.ultimo = resultado
+                        st.session_state.ultimo_original = texto
+                    else:
+                        st.warning(AVISO_VACIO)
                     st.caption(f"{uso['in'] + uso['out']:,} tokens · US$ {costo(modelo, uso['in'], uso['out']):.4f}")
-                    if uso.get("cortado"):
+                    if resultado.strip() and uso.get("cortado"):
                         st.warning("El texto se cortó por largo. Reescribe la parte final por separado.")
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
@@ -479,12 +511,19 @@ with t_card:
                     with st.container(border=True):
                         nueva = st.write_stream(llamar(
                             modelo, prompts.SISTEMA_TARJETA,
-                            prompts.mensaje_tarjeta(muestras[:60_000], notas), 1500, uso))
+                            prompts.mensaje_tarjeta(muestras[:60_000], notas), "tarjeta", uso))
                     registrar_uso(actual["id"] if actual else None, "tarjeta", modelo, uso["in"], uso["out"])
-                    st.session_state[f"tarjeta_{sel}"] = nueva
+                    if not nueva.strip():
+                        st.session_state.aviso_tarjeta = AVISO_VACIO
+                    else:
+                        st.session_state[f"tarjeta_{sel}"] = nueva
+                        if uso.get("cortado"):
+                            st.session_state.aviso_tarjeta = "La tarjeta se cortó por largo: revisa el final o genérala otra vez."
                     st.rerun()
                 except anthropic.APIError as e:
                     st.error(f"Error de la API de Claude: {e}")
+        if "aviso_tarjeta" in st.session_state:        # sobrevive al st.rerun() tras generar
+            st.warning(st.session_state.pop("aviso_tarjeta"))
         valor = st.session_state.get(f"tarjeta_{sel}", actual["tarjeta"] if actual else "")
         tarjeta = st.text_area("Tarjeta de voz (editable)", value=valor, height=460)
         if st.button("Guardar tarjeta", type="primary"):

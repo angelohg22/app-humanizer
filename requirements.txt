@@ -1,5 +1,5 @@
 streamlit>=1.40
-anthropic>=0.60
+anthropic>=2.25
 supabase>=2.10
 pandas>=2.2
 requests>=2.32

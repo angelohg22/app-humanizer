@@ -50,7 +50,8 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
 3. **Tarjeta de voz**: la autora pega 2–5 textos propios → Claude genera la tarjeta con secciones fijas (`SISTEMA_TARJETA`) → editable → se guarda en `perfiles`. Puede haber varias; se elige en la sidebar.
 4. **Reescribir**: borrador + nivel (ligero/medio/profundo) + tipo de trabajo → `SISTEMA_REESCRITURA` + tarjeta → streaming con `st.write_stream`. Cada llamada se registra en `usos` con tokens y costo.
 5. **Tope mensual**: `presupuesto_ok()` suma `usos.costo_usd` del mes y bloquea las llamadas al llegar a `LIMITE_MENSUAL_USD`.
-6. **Historial** (últimas 30 síntesis, borradores pulidos y reescrituras) y **Uso y costos** (métricas y gráfico por mes, hora de Lima).
+6. **Límites por llamada**: el dict `LIMITES` de `app.py` fija `max_tokens` y esfuerzo (`output_config.effort`) por tipo de uso. El razonamiento de los modelos 5.5 cuenta dentro de `max_tokens`: no ajustar el tope solo al largo del texto final. Si una respuesta se corta, se avisa; si llega vacía, se registra el uso pero no se pisa lo guardado.
+7. **Historial** (últimas 30 síntesis, borradores pulidos y reescrituras) y **Uso y costos** (métricas y gráfico por mes, hora de Lima).
 
 ## Reglas que no se rompen
 
