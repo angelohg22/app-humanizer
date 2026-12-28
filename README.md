@@ -50,15 +50,15 @@ Navegador ─► Streamlit Cloud (app.py) ─► API de Claude   (tu API key, en
 ## Puesta en marcha (unos 20 minutos)
 
 ### 1. API key de Claude
-1. Entra a **console.anthropic.com** y crea tu cuenta.
+1. Entra a **platform.claude.com** (la consola de Claude) y crea tu cuenta.
 2. *Billing*: agrega una tarjeta y carga saldo (con US$ 5 alcanza para muchísimas reescrituras).
-3. *Limits*: pon un límite de gasto mensual. Es una segunda barrera además del tope de la app.
-4. *API Keys* → **Create Key** → cópiala (empieza con `sk-ant-`). Solo se muestra una vez.
+3. *Spend limits*: pon un límite de gasto mensual. Es una segunda barrera además del tope de la app.
+4. *API keys* → **Create key** (si ofrece otras formas de conectar, elige *Somewhere else*). En *Scope* elige un solo workspace, no *Organization*. En *Expires* fíjate cuánto dura: no se puede cambiar después, y al vencer la app deja de funcionar hasta que pongas otra. Cópiala (empieza con `sk-ant-`): solo se muestra una vez.
 
 ### 2. Base de datos en Supabase
-1. Entra a **supabase.com** → *New project* (plan Free). Elige una región cercana, como São Paulo.
+1. Entra a **supabase.com** → *New project* (plan Free). En *Region* deja *Americas*: quien consulta la base es el servidor de Streamlit, que está en Estados Unidos. Deja activada la *Data API*, que es la que usa la app; no hace falta exponer las tablas nuevas automáticamente, porque `schema.sql` da los permisos necesarios.
 2. Abre **SQL Editor** → *New query*, pega el contenido de `schema.sql` y dale **Run**.
-3. En **Project Settings → API** copia la **Project URL** y la clave **service_role** (secreta). No uses la `anon`: las tablas tienen RLS activado sin políticas, así que la anon no puede leer nada, y así debe quedar.
+3. Copia la **Project URL** (botón **Connect**, arriba; es `https://….supabase.co`, sin nada detrás) y una clave **secreta** (**Settings → API Keys**, empieza con `sb_secret_`). La antigua `service_role` todavía sirve, pero Supabase la retira a inicios de 2027. No uses la *publishable* ni la `anon`: no pueden leer las tablas, y así debe quedar.
 
 > Los proyectos gratis de Supabase se pausan tras una semana sin uso. Si pasa, entra al panel y dale *Restore*.
 

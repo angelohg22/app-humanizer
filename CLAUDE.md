@@ -35,7 +35,7 @@ Objetivo de producto: ayudarla a procesar fuentes y a mejorar lo que ella escrib
   - `claude-sonnet-5-5` por defecto (US$ 2 / 10 por MTok de entrada/salida).
   - `claude-haiku-5-5` opción barata (US$ 0.10 / 0.50 por MTok, prompts ≤100k).
   - Precios en el dict `MODELOS` de `app.py`; verificar en https://platform.claude.com/docs/en/about-claude/pricing antes de cambiarlos.
-- **Supabase** (PostgreSQL) con el cliente `supabase-py`, usando la clave **service_role** desde los secrets. RLS activado **sin políticas** en todas las tablas: la clave anon no debe poder leer nada. Mantener así.
+- **Supabase** (PostgreSQL) con el cliente `supabase-py`, usando la clave **secreta** (`sb_secret_…`, rol `service_role`) desde los secrets. RLS activado **sin políticas** en todas las tablas: las claves públicas (anon, publishable) no deben poder leer nada. Mantener así. Supabase ya no da acceso automático a las tablas nuevas: toda tabla nueva necesita su `grant … to service_role`, como en `schema.sql`.
 - Lectura de links: `requests` + `trafilatura` (HTML → texto y metadatos, salida JSON) y `pypdf` (PDF, hasta 80 páginas, 20 MB máx.).
 - Python 3.11+, `pandas` para la pestaña de costos.
 
@@ -104,7 +104,7 @@ Pruebas sin gastar tokens: `python tests/smoke_test.py`. Usa `streamlit.testing.
 - [x] Modo «Tu borrador»: corregir / pulir / desarrollar notas, vista de cambios y observaciones de citas. Vista de cambios también en Reescribir.
 - [x] Probada con APIs simuladas (login, crear investigación, resumir, síntesis, pulir borrador, vista de cambios, quitar fuente, reescritura, costos).
 - [x] Rediseño al estilo Opennote con animaciones sutiles, ya en `main` (pull request 2).
-- [ ] Puesta en marcha real: **es lo siguiente** (0.3 en la hoja de ruta). Todavía no se ha probado con las claves reales, ni con Supabase ni con la API de Claude.
+- [ ] Puesta en marcha real: claves, tablas y flujo Investigar probados en localhost con la API real (0.3 y 0.4). **Lo siguiente es 0.5**, desplegar.
 
 Tamaño actual: `app.py` ~670 líneas.
 
@@ -118,8 +118,11 @@ Algunas tareas las hace Angelo en el navegador; Claude Code lo guía paso a paso
 
 - [x] **0.1 Repo:** repo privado en GitHub, `.gitignore` verificado (excluye `secrets.toml`), primer commit.
 - [x] **0.2 Entorno local:** crear `.venv`, `pip install -r requirements.txt`, correr `python tests/smoke_test.py`. _(Verificado en la PC de Angelo con Python 3.14.)_
-- [ ] **0.3 Claves (Angelo):** API key en console.anthropic.com con límite de gasto mensual; proyecto en Supabase; correr `schema.sql` en el SQL Editor; copiar la plantilla a `.streamlit/secrets.toml` y rellenarla.
-- [ ] **0.4 Prueba real con Haiku** (barato): `streamlit run app.py`, crear una tarjeta de voz, una investigación con 2–3 links reales (incluir un PDF), una síntesis y un borrador pulido en cada modo. Anotar aquí qué links fallaron y qué ajustes de prompts hacen falta.
+- [x] **0.3 Claves (Angelo):** API key en platform.claude.com con límite de gasto mensual; proyecto en Supabase; correr `schema.sql` en el SQL Editor; copiar la plantilla a `.streamlit/secrets.toml` y rellenarla.
+- [x] **0.4 Prueba real con Haiku** (barato): `streamlit run app.py`, crear una tarjeta de voz, una investigación con 2–3 links reales (incluir un PDF), una síntesis y un borrador pulido en cada modo. Anotar aquí qué links fallaron y qué ajustes de prompts hacen falta. _(Hecha el 27 de diciembre de 2026: 3 fichas, 2 síntesis y 6 pulidos costaron US$ 0.025.)_
+  - **Links:** se leyeron bien los PDF de Oxímora y Redalyc y la página de El Ciudadano. La Molina y la PUCP responden con una página antibots que la app habría resumido como si fuera el artículo; ahora se detecta y se pide pegar el texto. No intentar saltarse ese control. Wikipedia rechazó la lectura (429) y la Universidad de Lima dio error 500.
+  - **Prompts:** «Desarrollar mis notas» agregaba ideas propias, la síntesis tomaba postura y «Pulir» quitaba «yo creo que». Corregido en `prompts.py` y vuelto a probar una vez con Haiku; al cambiar estos prompts, repetir esas tres pruebas.
+  - **Sin probar con la API real:** generar una tarjeta desde textos (la de la prueba, «Ensayo literario», se escribió a mano), Reescribir y Sonnet.
 - [ ] **0.5 Desplegar:** app en share.streamlit.io desde la rama `main`, pegar los secrets en *Advanced settings*, probar el link desde el celular y pasárselo a ella con la contraseña. Pasos en el README.
 
 ### Nivel 1 — Diseño pulido en Streamlit (meta: una tarde)

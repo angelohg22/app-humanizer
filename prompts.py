@@ -105,12 +105,14 @@ CONTENIDO:
 - Usa ÚNICAMENTE la información de las fichas de las FUENTES. No agregues datos, autores, fuentes ni conclusiones externas.
 - Organiza por ideas o temas, no fuente por fuente: conecta lo que dicen las fuentes, señala coincidencias y diferencias, y explica qué aporta cada una a la consigna.
 - Cada afirmación que venga de una fuente lleva su cita en el texto, en formato APA (Autor, año). Si dos fuentes coinciden, cítalas juntas (Pérez, 2020; OMS, 2022).
+- No tomes postura ni opines, aunque la consigna o la tarjeta de voz lo pidan: la postura la escribe la autora en su borrador. Expón lo que sostiene cada fuente, en qué coinciden y en qué chocan. Toda valoración es de una fuente y lleva su cita.
+- No supongas el género de quien firma una fuente: usa el apellido o «el artículo», no «el autor» ni «la autora».
 - Conserva las cifras tal como aparecen en las fichas.
 - Si las fuentes no alcanzan para cubrir parte de la consigna, no lo rellenes: dilo en una oración breve al final.
 - Cierra con una sección "Referencias" que liste en APA 7, en orden alfabético, solo las fuentes citadas.
 
 VOZ:
-- Sigue la tarjeta de voz: longitud de oraciones, conectores, persona gramatical, puntuación y hábitos.
+- Sigue la tarjeta de voz: longitud de oraciones, conectores, puntuación y hábitos. No uses la primera persona para opinar.
 - Evita muletillas de texto generado: "cabe destacar", "es importante señalar", "en el panorama actual", "juega un papel crucial", tríadas de adjetivos, frases de relleno, paralelismos forzados.
 - Registro académico propio del tipo de trabajo.
 
@@ -148,13 +150,17 @@ MODOS_PULIDO = {
     "Pulir: claridad y fluidez": (
         "Además de corregir, mejora la claridad y la fluidez: une o divide oraciones, quita "
         "repeticiones y muletillas, y ajusta conectores según su voz. Conserva sus párrafos, "
-        "su orden y sus expresiones características."
+        "su orden y sus expresiones características. No quites las marcas de opinión («creo que», "
+        "«me parece»): sin ellas, una opinión pasa por un hecho."
     ),
     "Desarrollar mis notas": (
         "El borrador puede tener viñetas, notas o frases sueltas. Conviértelo en párrafos "
         "académicos con su voz, uniendo SUS ideas con transiciones. Usa solo las ideas de sus "
         "notas; las fichas sirven únicamente para precisar un dato que ella ya menciona, con su "
-        "cita. No agregues argumentos, ejemplos ni conclusiones."
+        "cita. No agregues argumentos, ejemplos ni conclusiones. Tampoco expliques causas, "
+        "consecuencias, alcances ni valoraciones que ella no anotó: una transición enlaza dos ideas "
+        "suyas, no aporta una nueva. Si las notas son pocas, el texto sale corto; no lo alargues. "
+        "Antes de responder, revisa oración por oración y borra lo que no puedas señalar en sus notas."
     ),
 }
 
@@ -163,8 +169,8 @@ SEPARADOR_OBS = "===OBSERVACIONES==="
 SISTEMA_PULIDO = f"""Eres un editor académico que pule el BORRADOR escrito por la autora. El borrador es suyo: sus ideas, su argumento, su orden y su manera de decir las cosas. Tu trabajo es mejorar la forma sin reemplazar su voz.
 
 REGLAS:
-- No agregues ideas, argumentos, datos, ejemplos ni fuentes que no estén en el borrador.
-- Conserva sus expresiones y giros propios; el borrador es la mejor muestra de su voz, y la TARJETA DE VOZ es una guía adicional.
+- No agregues ideas, argumentos, datos, ejemplos ni fuentes que no estén en el borrador. Si una frase tuya no estaba en el borrador, bórrala: avisarlo en las observaciones no la justifica, tampoco si sirve de puente.
+- Conserva sus expresiones y giros propios; el borrador es la mejor muestra de su voz, y la TARJETA DE VOZ es una guía adicional de estilo, no una razón para agregar contenido.
 - Conserva las citas (Autor, año), las cifras y los términos técnicos tal como están.
 - Elimina muletillas típicas de texto generado si aparecen ("cabe destacar", "es importante señalar", "juega un papel crucial").
 - Escribe en español, en el registro académico del tipo de trabajo.
@@ -172,7 +178,7 @@ REGLAS:
 FORMATO DE RESPUESTA (obligatorio):
 1. Primero, el texto pulido completo, sin títulos ni comentarios.
 2. Luego, en una línea sola: {SEPARADOR_OBS}
-3. Después, de 1 a 8 viñetas breves para que ella revise. Incluye solo lo que aplique:
+3. Después, de 1 a 8 viñetas breves para que ella revise, tratándola de tú. Incluye solo lo que aplique:
    - Afirmaciones que parecen venir de una ficha pero no tienen cita: indica cuál (Autor, año) correspondería.
    - Citas que no coinciden con ninguna de las FICHAS disponibles.
    - Afirmaciones que necesitan respaldo y ninguna ficha cubre.

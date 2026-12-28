@@ -12,6 +12,14 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 MAX_BYTES = 20 * 1024 * 1024      # 20 MB
 MAX_PAGINAS_PDF = 80
 MIN_CARACTERES = 300
+# Páginas de control antibots (Anubis, Cloudflare…): responden 200 con texto propio y,
+# sin esto, se resumirían como si fueran el artículo.
+TITULOS_ANTIBOTS = ("making sure you're not a bot", "just a moment", "attention required",
+                    "verifying you are human", "un momento")
+
+
+AVISO_BLOQUEO = ("El sitio bloquea la lectura automática. Abre el link en tu navegador, "
+                 "copia el texto y pégalo en «Pegar texto».")
 
 
 class ErrorFuente(Exception):
@@ -27,6 +35,14 @@ def extraer(url: str, timeout: int = 25) -> dict:
         r = requests.get(url, headers={"User-Agent": UA}, timeout=timeout, stream=True)
         r.raise_for_status()
         contenido = r.raw.read(MAX_BYTES + 1, decode_content=True)
+    except requests.HTTPError as e:
+        codigo = e.response.status_code
+        if codigo in (401, 403, 429):
+            raise ErrorFuente(AVISO_BLOQUEO) from e
+        if codigo in (404, 410):
+            raise ErrorFuente("La página no existe o cambió de dirección. Revisa el link.") from e
+        raise ErrorFuente(f"El sitio respondió con un error ({codigo}). Intenta más tarde o "
+                          "pega el texto a mano.") from e
     except requests.RequestException as e:
         raise ErrorFuente(f"No se pudo abrir el link ({type(e).__name__}).") from e
     if len(contenido) > MAX_BYTES:
@@ -37,6 +53,10 @@ def extraer(url: str, timeout: int = 25) -> dict:
         doc = _pdf(contenido)
     else:
         doc = html_a_doc(contenido.decode(r.encoding or "utf-8", errors="replace"), url)
+        # El largo evita rechazar un artículo real que se titule parecido.
+        titulo = doc["titulo"].lower().replace("’", "'")
+        if len(doc["texto"]) < 3000 and titulo.startswith(TITULOS_ANTIBOTS):
+            raise ErrorFuente(AVISO_BLOQUEO)
     doc["url"] = url
     if len(doc["texto"]) < MIN_CARACTERES:
         raise ErrorFuente("No se encontró texto suficiente (¿muro de pago, página que exige "

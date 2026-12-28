@@ -64,7 +64,8 @@ def verificar_contrasena() -> bool:
     with formulario:
         clave = st.text_input("Contraseña", type="password")
         if st.form_submit_button("Entrar", type="primary", width="stretch"):
-            if hmac.compare_digest(clave, st.secrets["APP_PASSWORD"]):
+            # En bytes: compare_digest falla si el texto lleva tildes o ñ.
+            if hmac.compare_digest(clave.encode(), st.secrets["APP_PASSWORD"].encode()):
                 st.session_state.ok = True
                 st.rerun()
             st.error("Contraseña incorrecta.")
@@ -669,4 +670,4 @@ with t_uso:
         with st.expander("Ver los números"):
             st.dataframe(por_mes.rename_axis("Mes").style.format("{:.3f}"))
         st.caption("Calculado con los precios del diccionario MODELOS en app.py. "
-                   "El cobro real lo ves en console.anthropic.com.")
+                   "El cobro real lo ves en platform.claude.com.")
