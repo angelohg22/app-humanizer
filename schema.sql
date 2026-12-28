@@ -58,9 +58,14 @@ create index if not exists fuentes_inv_idx on fuentes (investigacion_id);
 
 
 -- Seguridad: activamos RLS sin políticas, así la clave pública (anon) NO puede
--- leer ni escribir nada. La app usa la clave secreta (service_role), que solo
+-- leer ni escribir nada. La app usa la clave secreta (rol service_role), que solo
 -- vive en los secrets de Streamlit y salta RLS.
 alter table perfiles enable row level security;
 alter table usos     enable row level security;
 alter table investigaciones enable row level security;
 alter table fuentes  enable row level security;
+
+-- Permisos: desde 2026 los proyectos nuevos de Supabase no dan acceso automático a
+-- las tablas creadas por SQL. Solo se lo damos al rol de la app; anon queda fuera.
+revoke all on table perfiles, usos, investigaciones, fuentes from anon, authenticated;
+grant select, insert, update, delete on table perfiles, usos, investigaciones, fuentes to service_role;

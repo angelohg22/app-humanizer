@@ -21,6 +21,26 @@ p = fuentes._pdf(b.getvalue()); print("PDF meta:", p["titulo"], p["autor"], "tex
 try: fuentes.extraer("ftp://x")
 except fuentes.ErrorFuente as e: print("Validación:", e)
 
+# --- una página antibots no debe pasar por artículo; un artículo largo con título parecido, sí
+def pagina(titulo, parrafos):
+    cuerpo = "".join(f"<p>Línea {i}: este texto de relleno explica por qué el sitio muestra esta página antes de continuar.</p>" for i in range(parrafos))
+    r = types.SimpleNamespace(headers={"content-type": "text/html"}, encoding="utf-8", raise_for_status=lambda: None)
+    datos = f"<html><head><title>{titulo}</title></head><body><article><h1>{titulo}</h1>{cuerpo}</article></body></html>".encode()
+    r.raw = types.SimpleNamespace(read=lambda n, decode_content=True: datos[:n])
+    return r
+get_real = fuentes.requests.get
+fuentes.requests.get = lambda url, **k: pagina("Making sure you&#39;re not a bot!", 8) if "bot" in url else pagina("Un momento histórico", 60)
+try: fuentes.extraer("https://revista.org/bot"); raise AssertionError("aceptó una página antibots")
+except fuentes.ErrorFuente as e: assert "bloquea" in str(e), e
+assert fuentes.extraer("https://revista.org/articulo")["titulo"] == "Un momento histórico"
+for codigo, esperado in {429: "bloquea", 404: "no existe", 500: "(500)"}.items():
+    r = fuentes.requests.Response(); r.status_code = codigo
+    fuentes.requests.get = lambda url, **k: r
+    try: fuentes.extraer("https://revista.org/x"); raise AssertionError(codigo)
+    except fuentes.ErrorFuente as e: assert esperado in str(e), e
+fuentes.requests.get = get_real
+print("antibots: OK")
+
 # --- fakes BD
 class Q:
     store={"perfiles":[{"id":1,"nombre":"Ana","tarjeta":"TONO: sobrio","muestras":"x","notas":""}],
@@ -84,8 +104,10 @@ fuentes.extraer=fake_extraer
 
 from streamlit.testing.v1 import AppTest
 at=AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30)
-for k,v in {"APP_PASSWORD":"clave","ANTHROPIC_API_KEY":"x","SUPABASE_URL":"u","SUPABASE_KEY":"k"}.items(): at.secrets[k]=v
-at.run(); at.text_input[0].input("clave"); at.button[0].click(); at.run()
+for k,v in {"APP_PASSWORD":"clave-ñandú","ANTHROPIC_API_KEY":"x","SUPABASE_URL":"u","SUPABASE_KEY":"k"}.items(): at.secrets[k]=v
+at.run(); at.text_input[0].input("contraseña"); at.button[0].click(); at.run()
+assert not at.exception and at.error[0].value == "Contraseña incorrecta.", "login con tildes o ñ"
+at.text_input[0].input("clave-ñandú"); at.button[0].click(); at.run()
 assert any("st-key-lectura" in h.proto.body for h in at.get("html")), "falta estilos.css"
 def btn(label): return [b for b in at.button if b.label==label][0]
 # un solo tema: con theme.light o theme.dark, Streamlit volvería a ofrecer el modo oscuro

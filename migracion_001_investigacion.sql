@@ -31,3 +31,7 @@ create index if not exists fuentes_inv_idx on fuentes (investigacion_id);
 
 alter table investigaciones enable row level security;
 alter table fuentes         enable row level security;
+
+-- Mismos permisos que en schema.sql.
+revoke all on table investigaciones, fuentes from anon, authenticated;
+grant select, insert, update, delete on table investigaciones, fuentes to service_role;
